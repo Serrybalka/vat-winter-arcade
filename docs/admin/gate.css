@@ -1,0 +1,23 @@
+@font-face{font-family:Nunito;src:url("../assets/nunito-400.woff") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:Nunito;src:url("../assets/nunito-700.woff") format("woff");font-weight:700 1000;font-display:swap}
+@font-face{font-family:Mont;src:url("../assets/mont-700.woff") format("woff");font-weight:700 1000;font-display:swap}
+:root{color-scheme:dark;font:16px/1.45 Nunito,sans-serif;background:#07152c;color:#f5fbff}
+*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{cursor:default}
+[hidden]{display:none!important}
+#entry{position:relative;display:grid;min-height:100vh;min-height:100svh;place-items:center;isolation:isolate;padding:25px 16px;background:linear-gradient(180deg,#06133070,#06193720 50%,#030f2c99),url(../assets/sky.webp) center bottom/cover no-repeat,#092260}
+#entry:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at center,#1d66be22,#03123040 68%,#03133366)}
+.vault{width:min(450px,100%);padding:36px 40px 32px;text-align:center;border-radius:32px;background:linear-gradient(150deg,#123765ec,#081d40f7 58%,#071933ed);border:1px solid #92d3ff40;box-shadow:0 36px 90px #02071988,inset 0 1px #bcf7ff26;backdrop-filter:blur(20px)}
+.seal{display:grid;place-items:center;filter:drop-shadow(0 6px 14px #0979ea70);margin-bottom:20px}
+.badge8{font:700 12px Mont,Arial,sans-serif;text-transform:uppercase;letter-spacing:2.1px;color:#89e5ff}
+.vault h1{font:700 clamp(23px,5.5vw,30px)/1.16 Mont,Arial,sans-serif;letter-spacing:-.7px;margin:12px 0}
+.vault p{margin:12px auto;color:#c5d6ec;font-size:16px;text-wrap:pretty}
+#feedback{color:#ffdc94;font-size:14px}
+#github{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin:26px auto 22px;background:#effaff;border:0;border-radius:16px;color:#0f2441;padding:15px 8px;min-height:52px;font-weight:700;font-size:17px;box-shadow:0 5px 16px #01102940;transition:background .2s,transform .2s}
+#github:disabled{opacity:.68}
+#github:enabled:hover{background:#b4edff;transform:translateY(-2px)}
+.back8{color:#b4ccec;font-size:15px;font-weight:700;text-decoration:none}
+.back8:hover{color:white;text-decoration:underline}
+#entry :focus-visible{outline:3px solid #ffdc94;outline-offset:5px}
+#lab{background:#ffdf8a;color:#392a0b;font-size:14px;font-weight:700;text-align:center;padding:10px 15px}
+#lab a{color:inherit;margin-inline-start:18px}
+@media(max-width:500px){.vault{padding:30px 21px 24px}.seal svg{width:75px;height:81px}.vault p{font-size:15px}#github{font-size:16px}.seal{margin-bottom:15px}}
