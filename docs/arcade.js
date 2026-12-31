@@ -2564,7 +2564,7 @@ function enableAudio(){
     noiseBuffer=engine.createBuffer(1,Math.floor(engine.sampleRate*.52),engine.sampleRate);
     const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   }
-  if(engine.state==='suspended')engine.resume().catch(()=>{});
+  if(engine.state==='suspended'||engine.state==='interrupted')engine.resume().catch(()=>{});
   if(volume)volume.gain.value=.45
  }catch{}
 }
@@ -3297,12 +3297,85 @@ function ranking(i=0){
 function records(){ranking(0)}
 
 function save(){keep()}
+// One decoded music buffer per page. The game ambience has its own lifecycle.
+const lobbyMusic=(()=>{
+ const length=64, lead=.25, level=.78, fadeIn=.65;
+ let buffer,loading=false,voice=null,offset=0,away=false,watching=false,retryTimer;
+ const wanted=()=>sound&&state==='lobby'&&!document.hidden&&!away;
+ function stop(){
+   if(!voice)return;
+   const {src,bus,started}=voice,now=engine.currentTime;
+   voice=null;
+   const elapsed=Math.max(0,now-started);
+   offset=(offset+elapsed)%length;
+   // A short release avoids a click at the transition into the game.
+   const release=sound&&!away&&!document.hidden&&engine.state==='running' ? .035 : 0;
+   bus.gain.cancelScheduledValues(now);
+   bus.gain.setValueAtTime(level*Math.min(1,elapsed/fadeIn),now);
+   bus.gain.linearRampToValueAtTime(0,now+release);
+   src.stop(now+release);
+ }
+ function play(){
+   if(!wanted()||!buffer||voice||engine.state!=='running')return;
+   const src=engine.createBufferSource(),bus=engine.createGain(),now=engine.currentTime;
+   src.buffer=buffer;
+   // A quarter second of matching audio on each side keeps MP3 padding outside the loop.
+   src.loop=true;src.loopStart=lead;src.loopEnd=lead+length;
+   src.connect(bus);bus.connect(volume);
+   bus.gain.setValueAtTime(0,now);
+   bus.gain.linearRampToValueAtTime(level,now+fadeIn);
+   src.onended=()=>{src.disconnect();bus.disconnect()};
+   src.start(now,lead+offset);
+   voice={src,bus,started:now}
+ }
+ async function load(){
+   loading=true;
+   try{
+     const response=await fetch('./assets/christmas-lobby.mp3',{priority:'low'});
+     if(!response.ok)throw Error('Music unavailable');
+     const decoded=await engine.decodeAudioData(await response.arrayBuffer());
+     if(decoded.duration<lead+length)throw Error('Incomplete music');
+     buffer=decoded;
+   }catch{
+     if(wanted())retryTimer=setTimeout(sync,30000)
+   }finally{loading=false}
+   play()
+ }
+ function sync(){
+   clearTimeout(retryTimer);
+   if(!wanted()){stop();return}
+   enableAudio();
+   if(!engine)return;
+   if(!watching){
+     watching=true;
+     engine.addEventListener('statechange',()=>{toggleIcons();play()})
+   }
+   toggleIcons();
+   if(!buffer&&!loading)load();
+   else play()
+ }
+ function unlock(e){
+   if(wanted()&&engine?.state!=='running'&&!e.target.closest?.('.audio'))sync()
+ }
+ for(const name of ['pointerdown','pointerup','touchend','keydown','click']){
+   document.addEventListener(name,unlock,{capture:true,passive:true})
+ }
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('pagehide',()=>{away=true;sync()});
+ window.addEventListener('pageshow',e=>{if(e.persisted||away){away=false;sync()}});
+ return {sync}
+})();
 function toggleIcons(){
- $$('.audio').forEach(b=>{b.innerHTML=icon(sound?'on':'off');b.title=sound?'Выключить звук':'Включить звук';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(sound))})
+ $$('.audio').forEach(b=>{
+   const on=sound&&(!b.closest('#lobby')||engine?.state==='running');
+   b.innerHTML=icon(on?'on':'off');b.title=on?'Выключить звук':'Включить звук';
+   b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(on))
+ })
 }
 $$('.audio').forEach(b=>b.onclick=()=>{
- sound=!sound;save();toggleIcons();
+ sound=b.getAttribute('aria-pressed')!=='true';save();
  if(sound){enableAudio();sfx('collect')}else {gameQuiet();if(volume)volume.gain.value=0;}
+ lobbyMusic.sync();toggleIcons();
  if(state==='play')canvas.focus({preventScroll:true})
 });
 function tier(i,value){return config[i].goals.filter(g=>value>=g).length}
@@ -5316,7 +5389,7 @@ function historyBlock(){
 function start(i){
  if(!ready6(i)){prioritize6(i,true);return}
  if(state==='lobby'){scrollBefore=scrollY;previews.sleep(true)}
- hide();active=i;state='play';enableAudio();sfx('go');
+ hide();active=i;state='play';lobbyMusic.sync();enableAudio();sfx('go');
  const a=config[i],small=innerWidth<=680&&!(innerWidth>innerHeight&&innerHeight<=560),W=small?420:900,H=550,D=Math.min(2,Math.max(1,devicePixelRatio||1));
  $('.stage').classList.toggle('tall',small);
  $('.stage').classList.toggle('pairs',i===1&&(small||matchMedia('(pointer:coarse)').matches||(innerWidth<=950&&innerHeight<=560)));
@@ -5379,7 +5452,7 @@ async function finish(txt){
 function toLobby(){
  if(audit&&!audit.closing)checkpoint(audit,'finish');audit=null;changing=false;
  gameQuiet();hide();state='lobby';pointer=null;party=[];run=game=null;vatControls.hidden=true;$('#arena').hidden=true;$('#lobby').hidden=false;
- active=-1;drawLobby();scrollTo(0,scrollBefore);soon(550)
+ active=-1;lobbyMusic.sync();drawLobby();scrollTo(0,scrollBefore);soon(550)
 }
 function size(){
  const d=Math.min(1.5,devicePixelRatio||1);snow.width=innerWidth*d;snow.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);
@@ -5471,4 +5544,5 @@ panel.oncancel=e=>{e.preventDefault();closePanel()};
 panel.onclick=e=>{if(e.target===panel)closePanel()};
 $('#member').onclick=()=>{profile6();soon()};$('#world').onclick=()=>ranking(active);$('#records').onclick=records;$('#loot').onclick=collect;$('#stop').onclick=pause;$('#goBack').onclick=toLobby;
 window.addEventListener('resize',size);size();toggleIcons();drawLobby();ping();requestAnimationFrame(frame);
+lobbyMusic.sync();
 
