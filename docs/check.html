@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#071730">
+<link rel="icon" href="data:,">
+<title>Проверка сервиса · Зимняя аркада</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#f3f8ff;background:#061329;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;--line:#b8d7ff21;--secondary:#b1c9e6;--mint:#82f9d1;--gold:#ffdf88;--coral:#ffb9b8}
+body{margin:0;min-height:100vh;background:radial-gradient(85% 420px at 10% 5%,#24676e55,transparent 89%),radial-gradient(67% 520px at 100% 0,#4755a464,transparent 89%),linear-gradient(180deg,#0b2241,#07162f 580px,#061329);overflow-wrap:anywhere}
+body:before{content:"";position:absolute;top:0;left:0;right:0;height:500px;pointer-events:none;background:radial-gradient(circle at 20% 58%,#d1eeff6e .8px,transparent 1.65px) 0 0/92px 89px,radial-gradient(circle at 30% 43%,#d1efff6c .7px,transparent 1.4px) 0 0/149px 119px;mask-image:linear-gradient(black,transparent)}
+main{position:relative;width:min(820px,100% - 44px);margin:auto;padding:43px 0 62px}
+header{display:flex;align-items:center;gap:12px;padding-bottom:22px;font-size:15px;font-weight:650}
+header svg{width:34px;height:34px}
+header span:last-child{margin-left:auto;font-size:13px;color:var(--secondary);font-weight:500}
+.hero{isolation:isolate;overflow:hidden;position:relative;border:1px solid #afdbff33;border-radius:26px;background:linear-gradient(128deg,#102949 21%,#133d5f 77%,#235277);padding:36px 34px 32px;box-shadow:0 12px 40px #02091e44}
+.scene{position:absolute;bottom:0;right:-5px;height:100%;width:48%;z-index:-1}
+h1,h2,p{margin:0}
+h1{font-size:clamp(29px,4.7vw,41px);line-height:1.13;letter-spacing:-.037em}
+.intro{color:#d2e3fa;font-size:16px;max-width:62%;line-height:1.57;margin:14px 0 24px}
+button{color:#452e04;padding:15px 25px;border:0;border-radius:15px;font:inherit;font-weight:750;background:linear-gradient(#ffe7a2,#ffc656);box-shadow:0 3px 0 #c88d25,0 6px 16px #01112455;cursor:pointer}
+button:hover:enabled{filter:brightness(1.05);transform:translateY(-1px)}
+button:focus-visible{outline:3px solid white;outline-offset:5px}
+button:active:enabled{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.74;cursor:progress;box-shadow:none}
+.outcome{padding:30px 2px 20px}
+.heading{display:flex;align-items:baseline;gap:14px;justify-content:space-between}
+h2{font-size:22px;letter-spacing:-.02em;line-height:1.26}
+#number{white-space:nowrap;color:#c5dafa;font-size:14px;font-weight:650}
+progress{display:block;width:100%;accent-color:var(--mint);height:6px;border:0;border-radius:6px;overflow:hidden;margin:16px 0;background:#a9caff20}
+progress::-webkit-progress-bar{background:#a9caff20}
+progress::-webkit-progress-value{background:var(--mint);border-radius:8px}
+progress::-moz-progress-bar{background:var(--mint)}
+#summary,footer{font-size:14px;line-height:1.5;color:var(--secondary)}
+ol{padding:0;list-style:none;margin:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#0d2341dd}
+li{display:grid;grid-template-columns:31px minmax(0,1fr) max-content;gap:14px;align-items:start;padding:17px 22px}
+li+li{border-top:1px solid var(--line)}
+li b{line-height:1.5;font-size:16px}
+li p{font-size:14px;color:var(--secondary);line-height:1.52;margin-top:3px}
+li i{font-style:normal;text-align:center;border-radius:50%;background:#c0deff13;color:#c8def6;font-size:13px;line-height:30px;font-weight:700}
+li span{font-size:12px;color:#acc3e2;border-radius:8px;line-height:24px;padding:0 8px;align-self:start;margin-top:2px;white-space:nowrap}
+[data-state=pass] span,[data-state=pass] i{color:var(--mint);background:#47ecad18}
+[data-state=error] span,[data-state=error] i{color:var(--coral);background:#fd808421}
+[data-state=error] p,[data-result=error] h2{color:var(--coral)}
+[data-state=active] span,[data-state=active] i{color:var(--gold);background:#ffe5a41c}
+[data-state=active]{background:#529aff13}
+[data-result=pass] h2{color:var(--mint)}
+footer{padding:19px 2px 0}
+@media(max-width:640px){
+ main{width:calc(100% - 28px);padding:20px 0 32px}
+ header{gap:7px;font-size:14px;padding-bottom:16px}header span:last-child{font-size:12px}
+ .hero{border-radius:21px;padding:24px 20px 26px}.scene{width:59%;height:auto;opacity:.65}
+ .intro{font-size:15px;max-width:100%;margin-bottom:20px;text-shadow:0 1px 5px #0e294c}
+ .outcome{padding:24px 2px 17px}li{padding:15px 13px;gap:1px 9px;grid-template-columns:28px 1fr}
+ li i{line-height:28px;grid-row:1/3}li b{font-size:15px}li span{grid-column:2;justify-self:start;margin-top:8px}
+ h2{font-size:19px}#number{font-size:13px}button{padding:14px 17px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a8f3ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path id="arm" d="M18 2v32M13 6l5 4 5-4M13 30l5-4 5 4"/><use href="#arm" transform="rotate(60 18 18)"/><use href="#arm" transform="rotate(120 18 18)"/></svg>
+ <span>Зимняя аркада</span><span>Тестовая группа</span>
+</header>
+<section class="hero">
+ <svg class="scene" viewBox="0 0 360 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <defs>
+   <linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7ff5db" stop-opacity="0"/><stop offset="1" stop-color="#84e7ee" stop-opacity=".55"/></linearGradient>
+   <radialGradient id="halo"><stop stop-color="#b3f3ff" stop-opacity=".4"/><stop offset="1" stop-color="#88fff9" stop-opacity="0"/></radialGradient>
+   <linearGradient id="edge"><stop stop-color="#123656" stop-opacity="0"/><stop offset=".46" stop-color="#fff"/></linearGradient>
+   <mask id="fade"><rect width="360" height="260" fill="url(#edge)"/></mask>
+   <g id="tree"><path d="M0-66l-16 30h6l-12 18h8L-26 0h52L14-18h8L10-36h6Z" fill="#0c3050"/><path d="M0-66l-16 30 13-9 5 4 7-6zm-9 30-13 18 15-6 10 5 10-7zm-6 20L-26 0l17-7 11 4 9-9Z" fill="#bdedff"/></g>
+   <path id="star" d="M0-7L1-1 7 0 1 1 0 7-1 1-7 0-1-1Z" fill="#fff3cd"/>
+  </defs>
+  <g mask="url(#fade)">
+   <circle cx="261" cy="84" r="95" fill="url(#halo)"/><circle cx="261" cy="84" r="31" fill="#fff4d8"/>
+   <path d="M0 94Q75 12 170 63T360 32V-15H0Z" fill="url(#l)"/>
+   <path d="M0 130Q76 43 171 99T367 58V0H0Z" fill="url(#l)" opacity=".6"/>
+   <use href="#star" x="143" y="46"/><use href="#star" x="314" y="102"/><use href="#star" x="291" y="28"/><use href="#star" x="197" y="98"/>
+   <path d="M0 222l124-78 32 19 52-46 57 42 39-27 56 26v102H0Z" fill="#7dafd5"/>
+   <path d="M0 240l147-52 61-71 15 38 29 16 24 11 43-27 41 35v70H0Z" fill="#477fad"/>
+   <path d="M155 165l53-48 54 41-34-12-5 9-13-19-20 23 3-13Z" fill="#ecffff"/>
+   <path d="M0 204q77-22 160-1t200-29v86H0Z" fill="#c6edff"/>
+   <use href="#tree" transform="translate(152 209) scale(.8)"/><use href="#tree" transform="translate(186 211) scale(.54)"/>
+   <rect x="232" y="185" width="50" height="28" fill="#956750"/><path d="M223 187l34-29 34 29Z" fill="#804736"/><path d="M225 187l32-29 31 29" fill="none" stroke="#f4ffff" stroke-width="7" stroke-linecap="round"/>
+   <path d="M238 195h10v12h-10zm26 0h10v12h-10z" fill="#ffda75"/>
+   <use href="#tree" transform="translate(307 216) scale(1.24)"/><path d="M0 228q192-42 360-10v42H0Z" fill="#8fc7e8"/>
+   <use href="#tree" transform="translate(196 236) scale(1.19)"/><use href="#tree" transform="translate(348 249) scale(1.95)"/>
+   <path d="M0 258q186-46 360-13v15H0Z" fill="#d3f0ff"/>
+  </g>
+ </svg>
+ <h1>Проверка сервиса</h1>
+ <p class="intro">Два гостя, три устройства и четыре игры. Проверим, как сохраняются рекорды, обновляются рейтинги и работает перенос профиля.</p>
+ <button type="button" id="start">Начать проверку</button>
+</section>
+<section class="outcome" id="outcome" aria-live="polite" aria-atomic="true">
+ <div class="heading"><h2 id="title">Всё готово к запуску</h2><span id="number"></span></div>
+ <progress id="progress" value="0" max="1" aria-label="Ход проверки"></progress>
+ <p id="summary">Запросы начнутся после нажатия кнопки. Проверка работает в отдельной группе и не меняет игровые профили.</p>
+</section>
+<ol id="steps" aria-label="Этапы проверки"></ol>
+<footer>Результаты видны только на этой странице. После проверки сервису отправляется запрос на удаление тестовой группы.</footer>
+</main>
+<script>
+'use strict';
+(()=>{
+ const api='https://vat-winter-arcade.netlify.app/.netlify/functions/arcade';
+ const byId=id=>document.getElementById(id);
+ const start=byId('start'),title=byId('title'),summary=byId('summary'),number=byId('number'),progress=byId('progress'),list=byId('steps');
+ const tasks=[
+  ['Вход двух гостей','Гости получают разные имена и профили. Оба находятся в лобби.'],
+  ['Имя и аватар','Первый гость меняет имя и аватар, затем начинает игру.'],
+  ['Сохранение рекордов','Первый гость отправляет результаты четырёх игр.'],
+  ['Кнопка салюта','Два игрока в разных играх. В таблице лидирует первый гость.'],
+  ['Ват и мандарины','В таблице второй гость опережает первого.'],
+  ['Снежный спуск','Меньший результат сохраняет прежний рекорд и пройденные уровни. В таблице лидирует второй гость.'],
+  ['Ледяная мозаика','У первого гостя больше очков. Видны результаты обоих игроков.'],
+  ['Перенос профиля','Третье устройство получает профиль первого гостя. В игре остаются два человека.'],
+  ['Одноразовый код','Сервис отклоняет повторное использование кода.'],
+  ['Синхронизация изменений','Изменённые на третьем устройстве имя и аватар появляются на первом.'],
+  ['Выход с одного устройства','После выхода с третьего устройства оба гостя продолжают играть.'],
+  ['Возврат в лобби','Первый гость выходит, второй возвращается в лобби. В сети один человек, в играх никого.'],
+  ['Удаление тестовой группы','Сервис подтверждает очистку временных данных.']
+ ];
+ const labels={pending:'Ожидает',active:'Идёт проверка',pass:'Пройдено',error:'Ошибка',skip:'Пропущено'};
+ const rows=tasks.map(([name,detail],i)=>{
+  const li=document.createElement('li'),index=document.createElement('i'),text=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p'),badge=document.createElement('span');
+  index.textContent=String(i+1);b.textContent=name;p.textContent=detail;text.append(b,p);li.append(index,text,badge);list.append(li);return {li,badge,p};
+ });
+ const last=rows.length-1;
+ function mark(i,state,msg){
+  const row=rows[i];row.li.dataset.state=state;row.badge.textContent=labels[state];row.p.textContent=msg||tasks[i][1];
+  progress.value=rows.filter(x=>['pass','error'].includes(x.li.dataset.state)).length;
+  number.textContent=progress.value+' / '+rows.length;
+ }
+ function reset(){
+  byId('outcome').dataset.result='';progress.max=rows.length;
+  rows.forEach((v,i)=>mark(i,'pending'));
+ }
+ reset();
+ const hex=len=>Array.from(crypto.getRandomValues(new Uint8Array(len/2)),v=>v.toString(16).padStart(2,'0')).join('');
+ const device=()=>({token:hex(64),tab:hex(24),seq:0});
+ class CheckError extends Error{}
+ const check=(v,why)=>{if(!v)throw new CheckError(why)};
+ const equal=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((n,i)=>n===b[i]);
+ const validName=n=>typeof n==='string'&&n.trim().length>0;
+ const avatar=v=>Number.isInteger(v)&&v>=0&&v<16;
+ const ranks=[[1,2,2,1],[2,1,1,2]];
+ function guest(r){
+  const m=r.me;
+  check(m&&m.id!=null&&String(m.id).length>0&&validName(m.name),'Сервис не выдал имя или профиль гостя.');
+  check(avatar(m.avatar),'Сервис не назначил аватар гостю.');
+  return m;
+ }
+ function counts(r,online,playing,n){
+  check(r.online===online,'Число людей в сети отличается от ожидаемого.');
+  check(r.playing===playing,'Число играющих отличается от ожидаемого.');
+  check(equal(r.counts,n),'Счётчики по играм не совпали с действиями гостей.');
+ }
+ function verifyProfile(r,id,name,img){
+  const m=guest(r);
+  check(m.id===id,'После изменения открылся другой профиль.');
+  check(m.name===name,'Имя не сохранилось.');
+  check(m.avatar===img,'Аватар не сохранился.');
+ }
+ const scores=[[64,90,35,220],[36,110,45,190]],done=[0,1,1,1];
+ function results(r,i,solo=false){
+  check(equal(r.me?.best,scores[i]),'Сохранённые рекорды не совпали с ожидаемыми.');
+  check(equal(r.me?.done,done),'Число пройденных уровней не сохранилось.');
+  check(equal(r.me?.ranks,solo?[1,1,1,1]:ranks[i]),'Места в профиле не совпадают с результатами игроков.');
+ }
+ function board(r,game,players,online=[true,true]){
+  check(Array.isArray(r.rows)&&r.rows.length===2,'В рейтинге должно быть ровно два игрока.');
+  const order=scores[0][game]>scores[1][game]?[0,1]:[1,0];
+  for(let j=0;j<2;j++){
+    const i=order[j],v=r.rows[j],m=players[i];
+    check(v?.id===m.id&&v.score===scores[i][game],'Нарушен порядок мест или изменились очки.');
+    check(v.name===m.name&&v.avatar===m.avatar,'Данные игрока в рейтинге не совпали с профилем.');
+    check(v.rank===j+1&&v.done===done[game],'В рейтинге не совпали место или пройденные уровни.');
+    check(v.online===online[i],'Статус игрока в рейтинге отличается от ожидаемого.');
+  }
+ }
+ async function run(){
+  if(start.disabled)return;
+  reset();start.disabled=true;start.textContent='Проверяем…';title.textContent='Проверяем сервис';
+  let group,first,second,third,current=0,cleanup,leaving=false,inflight=null,requests=0;
+  function step(i){
+    current=i;mark(i,'active');summary.textContent=tasks[i][0]+'.';
+  }
+  function pass(){mark(current,'pass')}
+  async function send(person,at,board=0,extras={},replay=false){
+    const clear=extras.clear===true;
+    check(clear||!leaving,'Проверка прервана при уходе со страницы.');
+    const data={qa:true,group,token:person.token,tab:person.tab,seq:++person.seq,at,board,...extras};
+    const ctrl=new AbortController();
+    if(!clear)inflight=ctrl;
+    const timeout=setTimeout(()=>ctrl.abort(),16000);requests++;
+    try{
+      const response=await fetch(api,{method:'POST',mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain'},body:JSON.stringify(data),signal:ctrl.signal,keepalive:clear});
+      if(replay){
+        check(response.status===400||response.status===409,response.ok?'Сервис повторно принял использованный код.':'Нельзя подтвердить одноразовость кода. Сервис вернул HTTP '+response.status+'.');
+        return;
+      }
+      check(response.ok,'Сервис вернул HTTP '+response.status+'.');
+      if(response.status===204&&at===-2&&!clear)return;
+      let json;
+      try{json=await response.json()}catch{throw new CheckError('Сервис вернул ответ в неожиданном формате.')}
+      check(json&&typeof json==='object'&&!json.error&&json.ok!==false,'Сервис не подтвердил операцию.');
+      if(clear)check(json.cleared===true,'Удалить тестовые данные не удалось.');
+      return json;
+    }finally{
+      clearTimeout(timeout);if(inflight===ctrl)inflight=null;
+    }
+  }
+  function clean(){return cleanup??=send(first,-2,0,{clear:true})}
+  function leave(){
+    leaving=true;inflight?.abort();
+    if(first&&group)clean().catch(()=>{});
+  }
+  const explain=err=>err instanceof CheckError?err.message:err?.name==='AbortError'?'Сервис не ответил вовремя.':'Не удалось получить ответ сервиса. Проверьте подключение и доступность API.';
+  try{
+    step(0);
+    group=hex(24);first=device();second=device();third=device();
+    window.addEventListener('pagehide',leave,{once:true});
+    const a=await send(first,-1),aa=guest(a);counts(a,1,0,[0,0,0,0]);
+    const b=await send(second,-1),bb=guest(b);counts(b,2,0,[0,0,0,0]);
+    check(aa.id!==bb.id&&aa.name!==bb.name,'Два гостя получили один профиль или одинаковые имена.');
+    const players=[aa,bb];pass();
+    step(1);
+    const p1={name:'МятныйИней',avatar:(aa.avatar+5)%16};
+    const r1=await send(first,0,0,{profile:p1});verifyProfile(r1,aa.id,p1.name,p1.avatar);counts(r1,2,1,[1,0,0,0]);players[0]=r1.me;pass();
+    step(2);
+    const r2=await send(first,0,0,{best:scores[0],done});results(r2,0,true);pass();
+    step(3);
+    const r3=await send(second,1,0,{best:scores[1],done});results(r3,1);counts(r3,2,2,[1,1,0,0]);board(r3,0,players);pass();
+    step(4);
+    board(await send(first,0,1),1,players);pass();
+    step(5);
+    const lower=await send(first,0,2,{best:[25,75,30,165],done:[0,0,0,0]});results(lower,0);board(lower,2,players);pass();
+    step(6);
+    board(await send(second,1,3),3,players);pass();
+    step(7);
+    const ticket=await send(first,0,0,{requestCode:true});
+    check(ticket.code!=null&&String(ticket.code).trim().length>0,'Сервис не вернул код для переноса.');
+    const joined=await send(third,0,0,{link:ticket.code});
+    verifyProfile(joined,aa.id,p1.name,p1.avatar);results(joined,0);counts(joined,2,2,[1,1,0,0]);board(joined,0,players);pass();
+    step(8);
+    await send(second,1,0,{link:ticket.code},true);pass();
+    step(9);
+    const p2={name:'СеверныйЛис',avatar:(p1.avatar+7)%16};
+    const edit=await send(third,0,0,{profile:p2});verifyProfile(edit,aa.id,p2.name,p2.avatar);
+    const sync=await send(first,0);verifyProfile(sync,aa.id,p2.name,p2.avatar);results(sync,0);
+    players[0]=sync.me;board(sync,0,players);pass();
+    step(10);
+    await send(third,-2);
+    const two=await send(second,1);verifyProfile(two,bb.id,bb.name,bb.avatar);results(two,1);counts(two,2,2,[1,1,0,0]);board(two,0,players);pass();
+    step(11);
+    await send(first,-2);
+    const lobby=await send(second,-1);
+    counts(lobby,1,0,[0,0,0,0]);board(lobby,0,players,[false,true]);pass();
+  }catch(err){
+    mark(current,'error',explain(err));
+    for(let i=current+1;i<last;i++)mark(i,'skip');
+  }finally{
+    if(group&&first){
+      step(last);
+      try{await clean();pass()}catch(err){mark(last,'error','Очистка не подтверждена. '+explain(err))}
+    }else mark(last,'skip');
+    window.removeEventListener('pagehide',leave);
+    const passed=rows.filter(row=>row.li.dataset.state==='pass').length,success=passed===rows.length;
+    byId('outcome').dataset.result=success?'pass':'error';
+    title.textContent=success?'Все этапы пройдены':'Проверка не завершена';
+    number.textContent=passed+' / '+rows.length;progress.value=passed;
+    const count='Запросов — '+requests+'. ';
+    summary.textContent=count+(success?'Сервис подтвердил результаты и удаление тестовой группы.':rows[last].li.dataset.state==='pass'?'Причина указана в отчёте. Тестовая группа удалена.':'Причина указана в отчёте. Удаление тестовой группы не подтверждено.');
+    start.textContent='Начать проверку';start.disabled=false;
+  }
+ }
+ start.addEventListener('click',run);
+})();
+</script>
+</body>
+</html>

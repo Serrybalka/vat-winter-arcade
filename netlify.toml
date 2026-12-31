@@ -1,0 +1,13 @@
+[build]
+  publish = "docs"
+[build.environment]
+  NODE_VERSION = "22"
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/"
+  to = "https://serrybalka.github.io/vat-winter-arcade/"
+  status = 302
+  force = true
