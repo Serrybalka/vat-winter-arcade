@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Новогодние игры · Ват и друзья</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#041634">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./arcade.css?v=61">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<filter id="cleanToy" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.55" intercept="-0.55"/></feComponentTransfer></filter>
+<linearGradient id="gc" x1="0" y1="0" x2="0.22" y2="1"><stop stop-color="#fff5a9"/><stop offset=".46" stop-color="#ffd24d"/><stop offset="1" stop-color="#ff981a"/></linearGradient>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 4.7c0-2 2-3.1 3.8-2.1l12.1 7.3a2.42 2.42 0 0 1 0 4.2L8.8 21.4C7 22.4 5 21.3 5 19.3Z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="2" stroke="none" fill="currentColor"/><rect x="14" y="3" width="5" height="18" rx="2" stroke="none" fill="currentColor"/></symbol>
+<symbol id="on" viewBox="0 0 24 24"><path d="M10.9 4.6 6 8.5H3Q2 8.5 2 10v4q0 1.5 1 1.5h3l4.9 3.9Q12 20 12 18.5v-13q0-1.6-1.1-.9Z" fill="currentColor" stroke-width="1"/><path d="M16 8.5q3 3.5 0 7M19 5q6 7 0 14"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M10.9 4.6 6 8.5H3Q2 8.5 2 10v4q0 1.5 1 1.5h3l4.9 3.9Q12 20 12 18.5v-13q0-1.6-1.1-.9Z" fill="currentColor" stroke-width="1"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><g stroke="#ffca50"><path d="M7 5H2.5c0 4 1.7 6.5 6 7m8-7h4.5c0 4-1.7 6.5-6 7M12 14v4m-2 1h4m-6 2h8"/></g><path fill="url(#gc)" stroke="none" d="M5.5 2h13v3c0 7-3 10.5-6.5 10.5S5.5 12 5.5 5Z"/><path d="m12 4 1 2.2 2.3.2-1.8 1.7.5 2.3-2-1-2 1 .5-2.3-1.8-1.7 2.3-.2Z" fill="#df790c" stroke="none"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7m-6-7h16"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M4.6 9a8 8 0 1 1 .9 7.8M4 3v6h6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" stroke-width="3"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="pad" viewBox="0 0 54 44"><path d="M14 7C7 7 5 14 3 21 1 30-1 40 6 41c6 1 10-9 13-9h16c3 0 7 10 13 9 7-1 5-11 3-20C49 14 47 7 40 7L28 9Z" stroke="#dc7c16" fill="#e98708" stroke-width="1"/><path d="M14 4C7 4 5 11 3 18 1 27-1 37 6 38c6 1 10-9 13-9h16c3 0 7 10 13 9 7-1 5-11 3-20C49 11 47 4 40 4L28 6Z" fill="url(#gc)" stroke="#ffdf72" stroke-width="1.3"/><g stroke="#482e2b" stroke-width="4" stroke-linecap="round"><path d="M11 17h10m-5-5v10"/><circle cx="35" cy="20" r="1"/><circle cx="42" cy="14" r="1"/></g><path d="M9 10Q12 6 17 7" fill="none" stroke="#ffffdb" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="spark" viewBox="0 0 68 64"><path fill="url(#gc)" d="M42 8Q46 29 62 32 46 34 42 57 39 35 23 32 40 29 42 8ZM11 31q2 12 10 14-8 1-10 14Q9 46 1 45q8-2 10-14ZM19 0q1 7 8 8-7 2-8 10-1-8-8-10 7-1 8-8Z"/></symbol>
+</defs>
+</svg>
+<div class="land"></div>
+<canvas id="flurry" aria-hidden="true"></canvas>
+<main id="lobby"><div class="sky5" aria-hidden="true"><i></i><i></i></div><svg aria-hidden="true" focusable="false" class="string" viewBox="0 0 640 86" preserveAspectRatio="none"><defs><radialGradient id="warmHalo"><stop stop-color="#ffe38b" stop-opacity=".85"/><stop offset=".32" stop-color="#ffa722" stop-opacity=".44"/><stop offset="1" stop-color="#ffa20c" stop-opacity="0"/></radialGradient><radialGradient id="iceHalo"><stop stop-color="#dcfcff"/><stop offset=".27" stop-color="#67dfff" stop-opacity=".54"/><stop offset="1" stop-color="#3184ff" stop-opacity="0"/></radialGradient></defs><path d="M0 -7Q320 81 640 -7" fill="none" stroke="#010d20" stroke-width="2.4"/><path d="M0 -8Q320 80 640 -8" fill="none" stroke="#709fbd" stroke-width="1" opacity=".53"/><g transform="translate(30 0.86) rotate(5.0)"><path d="M0 0v7.0" stroke="#476081" stroke-width="1.5"/><path d="M0 0v14" stroke="#c39050" stroke-width=".87"/><g transform="translate(0 21) scale(1)" class="bulb" style="animation-delay:-3.10s"><circle r="21" fill="url(#warmHalo)"/><path d="M0 -9L2.65 -2.96 9.3 -2.4 4.3 2 5.9 8.6 0 5.1 -5.9 8.6 -4.3 2 -9.3 -2.4 -2.65 -2.96Z" fill="url(#gc)" stroke="#ffedb9" stroke-width=".8"/><path d="M0 -8V0L-8 -2.1 -2.25 -2.45Z" fill="#fff7d7"/></g></g><g transform="translate(59 7.73) rotate(21.5)"><path d="M0 0v4.7" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.74s" transform="translate(0 7.7)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(88 13.87) rotate(2.7)"><path d="M0 0v7.5" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.88s" transform="translate(0 10.5)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(117 19.29) rotate(18.0)"><path d="M0 0v4.6" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.02s" transform="translate(0 7.6)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(146 23.99) rotate(1.2)"><path d="M0 0v7.1" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.16s" transform="translate(0 10.1)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#iceHalo)"/><ellipse rx="3.1" ry="4.85" fill="#8edfff"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(175 27.97) rotate(13.5)"><path d="M0 0v5.4" stroke="#476081" stroke-width="1.5"/><path d="M0 0v14" stroke="#c39050" stroke-width=".87"/><g transform="translate(0 21) scale(1)" class="bulb" style="animation-delay:-2.35s"><circle r="21" fill="url(#warmHalo)"/><path d="M0 -9L2.65 -2.96 9.3 -2.4 4.3 2 5.9 8.6 0 5.1 -5.9 8.6 -4.3 2 -9.3 -2.4 -2.65 -2.96Z" fill="url(#gc)" stroke="#ffedb9" stroke-width=".8"/><path d="M0 -8V0L-8 -2.1 -2.25 -2.45Z" fill="#fff7d7"/></g></g><g transform="translate(204 31.22) rotate(0.4)"><path d="M0 0v6.1" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.44s" transform="translate(0 9.1)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(233 33.75) rotate(8.4)"><path d="M0 0v6.5" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.58s" transform="translate(0 9.5)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(262 35.55) rotate(0.0)"><path d="M0 0v5.0" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.72s" transform="translate(0 8.0)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#iceHalo)"/><ellipse rx="3.1" ry="4.85" fill="#8edfff"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(291 36.64) rotate(2.8)"><path d="M0 0v7.4" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.86s" transform="translate(0 10.4)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(320 37.00) rotate(0.0)"><path d="M0 0v4.5" stroke="#476081" stroke-width="1.5"/><path d="M0 0v14" stroke="#c39050" stroke-width=".87"/><g transform="translate(0 21) scale(1.22)" class="bulb" style="animation-delay:-1.60s"><circle r="21" fill="url(#warmHalo)"/><path d="M0 -9L2.65 -2.96 9.3 -2.4 4.3 2 5.9 8.6 0 5.1 -5.9 8.6 -4.3 2 -9.3 -2.4 -2.65 -2.96Z" fill="url(#gc)" stroke="#ffedb9" stroke-width=".8"/><path d="M0 -8V0L-8 -2.1 -2.25 -2.45Z" fill="#fff7d7"/></g></g><g transform="translate(349 36.64) rotate(-2.8)"><path d="M0 0v7.4" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.32s" transform="translate(0 10.4)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(378 35.55) rotate(-0.0)"><path d="M0 0v5.0" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.46s" transform="translate(0 8.0)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#iceHalo)"/><ellipse rx="3.1" ry="4.85" fill="#8edfff"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(407 33.75) rotate(-8.4)"><path d="M0 0v6.5" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.60s" transform="translate(0 9.5)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(436 31.22) rotate(-0.4)"><path d="M0 0v6.1" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-0.74s" transform="translate(0 9.1)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(465 27.97) rotate(-13.5)"><path d="M0 0v5.4" stroke="#476081" stroke-width="1.5"/><path d="M0 0v14" stroke="#c39050" stroke-width=".87"/><g transform="translate(0 21) scale(1)" class="bulb" style="animation-delay:-0.85s"><circle r="21" fill="url(#warmHalo)"/><path d="M0 -9L2.65 -2.96 9.3 -2.4 4.3 2 5.9 8.6 0 5.1 -5.9 8.6 -4.3 2 -9.3 -2.4 -2.65 -2.96Z" fill="url(#gc)" stroke="#ffedb9" stroke-width=".8"/><path d="M0 -8V0L-8 -2.1 -2.25 -2.45Z" fill="#fff7d7"/></g></g><g transform="translate(494 23.99) rotate(-1.2)"><path d="M0 0v7.1" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.02s" transform="translate(0 10.1)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#iceHalo)"/><ellipse rx="3.1" ry="4.85" fill="#8edfff"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(523 19.29) rotate(-18.0)"><path d="M0 0v4.6" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.16s" transform="translate(0 7.6)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(552 13.87) rotate(-2.7)"><path d="M0 0v7.5" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.30s" transform="translate(0 10.5)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(581 7.73) rotate(-21.5)"><path d="M0 0v4.7" stroke="#476081" stroke-width="1.5"/><g class="bulb" style="animation-delay:-1.44s" transform="translate(0 7.7)"><rect x="-2.5" y="-6" width="5" height="4" rx="1" fill="#624121" stroke="#ebbf65" stroke-width=".6"/><circle r="16" fill="url(#warmHalo)"/><ellipse rx="3.1" ry="4.85" fill="#ffdd70"/><ellipse rx="2.1" ry="3.4" fill="#fffee6"/></g></g><g transform="translate(610 0.86) rotate(-5.0)"><path d="M0 0v7.0" stroke="#476081" stroke-width="1.5"/><path d="M0 0v14" stroke="#c39050" stroke-width=".87"/><g transform="translate(0 21) scale(1)" class="bulb" style="animation-delay:-0.10s"><circle r="21" fill="url(#warmHalo)"/><path d="M0 -9L2.65 -2.96 9.3 -2.4 4.3 2 5.9 8.6 0 5.1 -5.9 8.6 -4.3 2 -9.3 -2.4 -2.65 -2.96Z" fill="url(#gc)" stroke="#ffedb9" stroke-width=".8"/><path d="M0 -8V0L-8 -2.1 -2.25 -2.45Z" fill="#fff7d7"/></g></g></svg>
+<header class="wrap"><div class="brand"><svg><use href="#pad"/></svg>Ват и друзья</div><div class="nav"><button id="records" class="glass" aria-label="Общий рейтинг" title="Общий рейтинг"><svg class="ic"><use href="#cup"/></svg><span>Рейтинг</span></button><button id="member" class="glass" aria-label="Мой профиль"></button><button class="audio glass round" aria-label="Выключить звук"></button></div></header>
+<section class="hero"><h1><svg><use href="#spark"/></svg><span>Новогодние игры</span><svg><use href="#spark"/></svg></h1><div id="presence">Подключаемся…</div>
+<p><span class="normalHint">Бей рекорды и собирай ёлочные игрушки!</span><span class="holdHint">Удерживай карточку, чтобы увидеть игру</span></p></section>
+<div class="wrap" id="cards"></div>
+<div class="lootWrap"><button id="loot" class="glass"><span class="festive" aria-hidden="true"></span><span>Моя коллекция</span><span class="qty"></span><svg class="ic"><use href="#arrow"/></svg></button></div>
+</main>
+<main id="arena" hidden>
+<div class="stage">
+<header class="gamebar"><button id="goBack" aria-label="К играм" class="glass"><svg class="ic"><use href="#back"/></svg><span>К играм</span></button><h2 id="heading"></h2><div class="nav"><button class="audio glass round" aria-label="Выключить звук"></button><button class="glass round" id="stop" aria-label="Пауза" title="Пауза (Esc)"><svg class="ic"><use href="#pause"/></svg></button></div></header>
+<div id="dash">
+<div><small>Счёт</small><b id="score">0</b></div><div><small>Рекорд</small><b id="best">0</b></div><div><small id="la"></small><b id="va"></b></div><div><small id="lb"></small><b id="vb"></b></div>
+</div>
+<button id="world" aria-label="Место и общий рейтинг игры"></button><div id="playarea"><canvas id="game" tabindex="0"></canvas><div id="vatControls" role="group" aria-label="Положение корзины" hidden></div><div id="toast" role="status"></div></div>
+<div id="progress"><div id="rank"></div><div class="meter"><i></i></div><div id="target"></div></div>
+<p id="guide"></p>
+</div>
+</main>
+<dialog id="panel" aria-labelledby="modalHeading"><div id="paper"></div></dialog>
+<div id="assetbox" hidden><img id="iceworld" alt="" src="./assets/iceworld.webp"><img id="fair" alt="" src="./assets/fair.webp"><img id="fairphone" alt="" src="./assets/fairphone.webp"><img id="rockets" alt="" src="./assets/rockets.webp"><img src="./assets/puppet.webp" id="puppet" alt=""><img src="./assets/greens.webp" id="greens" alt=""><img src="./assets/alps.webp" id="alps" alt=""><img src="./assets/scenery.webp" id="scenery" alt=""><img id="ornaments" alt=""><img id="obj" src="./assets/obj.webp" alt=""><img id="heads" src="./assets/heads.webp" alt=""><img id="grove" src="./assets/grove.webp" alt=""><img id="sky" src="./assets/sky.webp" alt=""></div>
+<script src="./arcade.js?v=61"></script>
+<!-- 
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE. -->
+</body></html>
