@@ -48,10 +48,12 @@
 #desk .d-status{border:1px solid #f980802f;border-radius:13px;font-size:15px;background:#47253b;color:#ffd2d4;margin-top:18px;padding:12px 16px}
 #desk .d-status.d-success{border-color:#6bf5dc44;color:#b1ffed;background:#123d43}
 #desk .d-status .d-iconBtn{margin-left:auto;background:transparent;border:none;min-width:28px;width:28px;height:28px;color:inherit}
-#desk .d-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:23px}
+#desk .d-miniTab{display:none}
+#desk .d-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:23px}
 #desk .d-stat{--tone:var(--accent);--dim:#1a3b63;--lineTone:#4785c5;--grad:#112f52;min-height:102px;isolation:isolate;position:relative;overflow:hidden;padding:18px 22px;gap:16px;justify-content:flex-start;background:linear-gradient(112deg,var(--grad),#0d203a 94%);border:1px solid var(--line);border-radius:18px}
 #desk .d-stat-alert{--tone:var(--amber);--dim:#493929;--lineTone:#be9353;--grad:#2c2933}
 #desk .d-stat-online{--tone:var(--mint);--dim:#11484e;--lineTone:#3ab29e;--grad:#0c303e}
+#desk .d-stat-blocked{--tone:var(--danger);--dim:#512b43;--lineTone:#d77587;--grad:#332137}
 #desk .d-stat:before{content:'';width:208px;height:208px;border:1px solid var(--tone);opacity:.09;position:absolute;right:-87px;top:-155px;transform:rotate(-25deg);border-radius:45% 55% 57% 43%;box-shadow:0 0 0 14px var(--grad),0 0 0 15px var(--tone),0 0 0 29px var(--grad),0 0 0 30px var(--tone),0 0 0 44px var(--grad),0 0 0 45px var(--tone);z-index:-1}
 #desk .d-stat:is(:hover,[aria-pressed=true]){border-color:var(--lineTone)}
 #desk .d-stat[aria-pressed=true]{box-shadow:0 0 0 1px var(--lineTone)}
@@ -65,6 +67,7 @@
 #desk .d-count strong{font:700 28px/1.1 var(--display);letter-spacing:-.7px;color:var(--text)}
 #desk .d-stat-alert .d-count strong{color:var(--amber)}
 #desk .d-stat-online .d-count strong{color:var(--mint)}
+#desk .d-stat-blocked .d-count strong{color:var(--danger)}
 #desk .d-panel{margin-top:22px;border-radius:19px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 37px #01081730;overflow:hidden}
 #desk .d-tools{padding:18px 20px;flex-wrap:wrap;scroll-margin:20px}
 #desk .d-search{position:relative;max-width:435px;flex:1;min-width:180px;margin-right:auto}
@@ -95,6 +98,12 @@
 #desk .d-table :is(td,th):last-child{padding-right:18px}
 #desk .d-clickRow{cursor:pointer;transition:background .15s}
 #desk .d-clickRow:is(:hover,:focus-within){background:#152e50}
+#desk .d-blockedRow{background:#ff778907;box-shadow:inset 3px 0 #d9748c}
+#desk .d-blockedRow:is(:hover,:focus-within){background:#36273f}
+#desk .d-blockedRow .d-avatar{border-color:#d77587}
+#desk :is(.d-locked,.d-unlocked){display:inline-flex;align-items:center;gap:6px;color:var(--danger);font-size:14px;font-weight:700;vertical-align:middle}
+#desk .d-unlocked{color:var(--mint)}
+#desk :is(.d-locked,.d-unlocked) .d-ic{width:16px;height:16px}
 #desk .d-user{width:100%;gap:12px;justify-content:flex-start}
 #desk .d-userText{display:block;min-width:0}
 #desk .d-userText b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:16px;color:#f5f9ff}
@@ -133,12 +142,26 @@
 #desk .d-empty .d-ic{width:36px;height:36px;color:#7a9ac4;margin-bottom:6px}
 #desk .d-empty b{font:700 19px/1.3 var(--display);color:var(--text)}
 #desk .d-empty button{margin-top:10px}
-#desk .d-audit th:nth-child(1){width:14%}
-#desk .d-audit th:nth-child(2){width:21%}
-#desk .d-audit th:nth-child(3){width:19%}
-#desk .d-audit th:nth-child(4){width:18%}
+#desk .d-resets th:nth-child(1){width:12%}
+#desk .d-resets th:nth-child(2){width:17%}
+#desk .d-resets th:nth-child(3){width:17%}
+#desk .d-resets th:nth-child(4){width:16%}
+#desk .d-resets th:last-child{width:20%}
+#desk .d-history th:nth-child(1){width:15%}
+#desk .d-history th:nth-child(2){width:25%}
+#desk .d-history th:nth-child(3){width:20%}
 #desk .d-aGame span{display:inline-flex;align-items:center;gap:8px}
 #desk .d-reason{white-space:pre-wrap;unicode-bidi:plaintext}
+#desk .d-restore{color:var(--mint);background:#143740;border-color:#33726e}
+#desk .d-restore:hover:enabled{color:#b0ffed;background:#1f494f;border-color:#56ac99}
+#desk .d-aRestore .d-restore{padding:0 12px;font-size:14px;min-height:39px}
+#desk .d-aRestore small{margin-top:5px}
+#desk .d-restored summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--mint);font-size:14px;font-weight:700;padding:8px 0;list-style:none}
+#desk .d-restored summary::-webkit-details-marker{display:none}
+#desk .d-restored summary .d-ic{width:16px;height:16px}
+#desk .d-restored[open] summary .d-ic:last-child{transform:rotate(180deg)}
+#desk .d-restored b{display:block;color:var(--text);margin-top:6px}
+#desk .d-restored .d-reason{font-size:14px;color:var(--light);margin:7px 0}
 #desk :is(.d-userText b,.d-idText h2){unicode-bidi:plaintext}
 
 /* Native dialogs keep keyboard navigation inside the active step. */
@@ -152,7 +175,15 @@ body:has(#desk dialog[open]){overflow:hidden}
 #desk h2{font:700 23px/1.26 var(--display);letter-spacing:-.7px}
 #desk .d-idText span{font-size:13px;color:var(--sub)}
 #desk .d-drawerTitle button{flex:none}
-#desk .d-when{margin-top:16px;padding-bottom:19px;border-bottom:1px solid var(--line);font-size:14px;color:var(--sub);flex-wrap:wrap;gap:6px}
+#desk .d-when{margin:16px 0;font-size:14px;color:var(--sub);flex-wrap:wrap;gap:6px}
+#desk .d-access{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border:1px solid var(--line);border-radius:15px;background:#19345455}
+#desk .d-accessInfo{min-width:0}
+#desk .d-accessInfo small{margin-top:3px}
+#desk .d-accessInfo .d-reason{font-size:14px;margin-top:6px;color:var(--light)}
+#desk .d-access .d-button{padding:0 12px;font-size:14px;flex:none}
+#desk .d-restricted{background:#ff81850a;border-color:#eb7a903d}
+#desk .d-restrict{background:transparent;border-color:#ff9a9959;color:var(--danger)}
+#desk .d-restrict:enabled:hover{border-color:#ffb6b5aa;background:#44243a}
 #desk h3{font:700 18px/1.3 var(--display);letter-spacing:-.4px}
 #desk :is(.d-drawerIn>h3,.d-subheading){margin:25px 0 14px}
 #desk .d-records{border:1px solid var(--line);border-radius:16px;background:#0a1c36}
@@ -177,11 +208,15 @@ body:has(#desk dialog[open]){overflow:hidden}
 #desk .d-eventList .d-noEvents{justify-content:center;padding:35px 0;color:var(--sub)}
 #desk .d-ask{width:min(460px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;border-radius:22px}
 #desk .d-form{padding:25px}
-#desk .d-chosen{margin-top:20px;gap:13px}
+#desk .d-chosen{margin:20px 0 16px;gap:13px}
+#desk .d-source{display:grid;gap:5px;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--light);font-size:14px}
+#desk .d-source b{color:var(--text)}
+#desk .d-source .d-reason{font-size:13px;color:var(--sub)}
 #desk .d-wipe{display:grid;grid-template-columns:1fr 1fr;gap:15px;background:#071933;margin:15px 0;padding:13px 15px;border-radius:12px}
 #desk .d-wipe span{display:block;color:var(--sub);font-size:13px;margin-bottom:4px}
 #desk .d-wipe b{font-size:17px}
 #desk .d-help{font-size:14px;color:#ffcfcd;text-wrap:pretty}
+#desk .d-help.d-info{color:#a7e8df}
 #desk .d-label{margin:20px 0 8px;font-weight:700}
 #desk .d-counter{font-size:13px;font-weight:400;color:var(--sub)}
 #desk textarea{display:block;min-height:86px;resize:vertical;font-size:16px;line-height:1.4}
@@ -191,15 +226,24 @@ body:has(#desk dialog[open]){overflow:hidden}
 #desk .d-danger{background:#ffa7a3;color:#421721;border-color:transparent}
 #desk .d-danger:hover:enabled{background:#ffbfba;border-color:#ffdddb}
 #desk .d-danger:disabled{opacity:.55}
+#desk .d-positive{background:var(--mint);color:#082736;border-color:transparent}
+#desk .d-positive:hover:enabled{background:#9dfbe6;border-color:transparent}
 @media(max-width:1180px){
   #desk :is(th,td){padding-inline:7px}
   #desk .d-headingBtn{gap:4px}
   #desk .d-roster th .d-cover{display:none}
-  #desk .d-stat{padding:16px;gap:12px}
+  #desk .d-stat{padding:14px;gap:10px}
+  #desk .d-mark{position:absolute;bottom:15px;right:13px;width:18px;height:18px}
+  #desk .d-sIcon{width:42px;height:42px;border-radius:12px}
+  #desk .d-count{font-size:14px}
+  #desk .d-aRestore .d-restore{padding:0 7px;gap:5px}
+  #desk .d-aRestore .d-ic{width:16px}
+  #desk .d-roster .d-locked{font-size:13px;gap:3px}
+  #desk .d-roster th:nth-child(7){width:15%}
 }
 @media(max-width:930px){
   #desk .d-stat{min-height:94px;gap:10px;padding:14px}
-  #desk .d-summary{gap:12px}
+  #desk .d-summary{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
   #desk .d-sIcon{width:40px;height:40px;border-radius:12px}
   #desk .d-sIcon .d-ic{width:23px;height:23px}
   #desk .d-mark{width:17px;height:17px}
@@ -226,11 +270,15 @@ body:has(#desk dialog[open]){overflow:hidden}
   #desk .d-aTime .d-date small{display:block}
   #desk .d-aTime .d-date small:before{content:none}
   #desk .d-table td.d-reason{grid-column:1/-1;background:#081932;padding:9px 13px;border-radius:10px;color:var(--light)}
+  #desk .d-aRestore,#desk .d-aAccess{grid-column:1/-1}
+  #desk .d-aRestore .d-restore{min-height:42px;padding:0 16px}
+  #desk .d-restored summary{min-height:42px}
+  #desk .d-history .d-aAccess{grid-row:2}
   #desk .d-pager{border-top:1px solid var(--line)}
 }
 @media(max-width:785px){
   #desk .d-brand span{display:none}
-  #desk .d-mark{position:absolute;top:10px;right:10px}
+  #desk .d-mark{position:absolute;top:10px;right:10px;bottom:auto}
   #desk .d-stat{padding:12px 10px;gap:8px}
   #desk .d-count{font-size:14px}
   #desk .d-count strong{font-size:24px}
@@ -249,6 +297,9 @@ body:has(#desk dialog[open]){overflow:hidden}
 }
 @media(max-width:650px){
   #desk .d-summary{margin-top:17px;gap:8px}
+  #desk .d-tabs{gap:17px}
+  #desk .d-tab{font-size:15px}
+  #desk .d-access{padding:12px 14px;gap:9px;flex-wrap:wrap}
   #desk .d-sIcon{display:none}
   #desk .d-stat{min-height:78px;border-radius:14px}
   #desk .d-count{gap:6px;font-size:13px}
@@ -270,8 +321,12 @@ body:has(#desk dialog[open]){overflow:hidden}
   #desk .d-session{gap:9px}
   #desk .d-session .d-button{width:37px;padding:0}
   #desk .d-session .d-button span{display:none}
-  #desk .d-tab{font-size:14px;gap:6px}
-  #desk .d-tabs{gap:21px}
+  #desk .d-tab{font-size:14px;gap:5px}
+  #desk .d-tabs{gap:9px;justify-content:space-between}
+  #desk .d-tab .d-ic{width:16px}
+  #desk .d-tab .d-fullTab{display:none}
+  #desk .d-tab .d-miniTab{display:inline}
+  #desk .d-access .d-button,#desk .d-aRestore .d-restore{width:100%;min-height:44px}
   #desk .d-sync{font-size:13px}
   #desk .d-syncArea .d-button{padding:0 10px}
   #desk .d-tools>.d-drop{flex-basis:100%}

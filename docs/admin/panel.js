@@ -30,6 +30,9 @@
     down:'M12 4v16m-6-6 6 6 6-6',up:'M12 20V4m-6 6 6-6 6 6',
     sort:'M8 20V4L4 8m12-4v16l4-4',
     reset:'M4 5v5h5M4 10a8.5 8.5 0 1 1 .8 6M10 10l5 5m0-5-5 5',
+    restore:'M9 4 3 10l6 6M4 10h10a6 6 0 0 1 0 12h-2',
+    lock:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 5v2',
+    unlock:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm1 0V7a5 5 0 0 1 10 0m-5 8v2',
     chevron:'M6 9l6 6 6-6',
     empty:'M5 3h14l3 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5L5 3ZM2 14h6l1 3h6l1-3h6'
   };
@@ -70,7 +73,7 @@
   const warning=n=>n?label(span('d-flag',icon('alert'),number(n)),'Сигналы '+number(n)):span('d-muted','—');
   const gameOptions=[[-1,'Все игры'],...games.map((g,i)=>[i,g])];
   const orderOptions=[['recent','По активности'],['flag','По сигналам'],['name','По имени'],...games.map((g,i)=>['g'+i,g])];
-  const modes=[['all','Все игроки','users'],['alert','С сигналами','alert'],['online','В сети','pulse']];
+  const modes=[['all','Все игроки','users'],['alert','С сигналами','alert'],['online','В сети','pulse'],['blocked','Заблокированы','lock']];
   const makePage=()=>({q:'',game:-1,order:'recent',desc:true,mode:'all',page:0});
   function pageSort(p){
     return (a,b)=>{
@@ -83,9 +86,10 @@
     }
   }
   window.mountDesk=function mountDesk(root,initial,api){
-    let data=initial,disposed=false,busy=false,log=false,selected=null,opener=null,confirming=false,stale=false;
-    const players=makePage(),journal=makePage(),limit=15;
-    const state=()=>log?journal:players;
+    let data=initial,disposed=false,busy=false,section='players',selected=null,opener=null,confirming=false,stale=false;
+    const pagesByName={players:makePage(),audit:makePage(),blocks:makePage()},limit=15;
+    const state=()=>pagesByName[section];
+    const records=()=>section==='players'?data.users:data[section]||[];
     const header=el('header','d-head'),layout=block('d-layout'),summary=block('d-summary'),toolbar=block('d-tools'),body=block('d-body'),pager=block('d-pager');
     const status=block('d-status');status.setAttribute('role','status');status.hidden=true;
     const drawer=el('dialog','d-drawer'),ask=el('dialog','d-ask');
@@ -94,9 +98,12 @@
     const exit=button('d-button d-quiet','Выйти',signOut,icon('exit'),span('','Выйти'));
     const session=block('d-session',span('d-owner',icon('admin'),'Serrybalka'),exit);
     header.append(block('d-headerRow',brand,session));
-    const gameTab=button('d-tab','Игроки',()=>switchPage(false),icon('users'),'Игроки');
-    const logTab=button('d-tab','Журнал обнулений',()=>switchPage(true),icon('time'),'Журнал обнулений');
-    const tabs=el('nav','d-tabs',gameTab,logTab);
+    const pageButtons={
+      players:button('d-tab','Игроки',()=>switchPage('players'),icon('users'),'Игроки'),
+      audit:button('d-tab','Журнал обнулений',()=>switchPage('audit'),icon('time'),span('d-fullTab','Журнал обнулений'),span('d-miniTab','Обнуления')),
+      blocks:button('d-tab','Блокировки',()=>switchPage('blocks'),icon('lock'),'Блокировки')
+    };
+    const tabs=el('nav','d-tabs',...Object.values(pageButtons));
     const refresh=button('d-button','Обновить',reload,icon('refresh'),span('','Обновить'));
     const stamp=span('d-sync');
     const title=el('h1','');
@@ -104,7 +111,7 @@
     root.replaceChildren(header,layout,drawer,ask);
     function lock(value){
       busy=value;exit.disabled=refresh.disabled=busy;layout.setAttribute('aria-busy',String(value));
-      gameTab.disabled=logTab.disabled=busy;
+      for(const tab of Object.values(pageButtons))tab.disabled=busy;
       refresh.classList.toggle('d-refreshing',busy)
     }
     function message(text='',type='error'){
@@ -129,19 +136,20 @@
       finally{if(!disposed)lock(false)}
     }
     function switchPage(to){
-      if(busy||to===log)return;
-      log=to;message();render()
+      if(busy||to===section)return;
+      section=to;message();render()
     }
     function render(){
       if(disposed)return;
-      title.textContent=log?'Журнал обнулений':'Игроки и рекорды';
+      const log=section!=='players';
+      title.textContent={players:'Игроки и рекорды',audit:'Журнал обнулений',blocks:'История блокировок'}[section];
       stamp.textContent=validTime(data.now)?'Обновлено в '+tm.format(data.now)+' МСК':'Время московское';
       stamp.title=dateTime(data.now)+' МСК';
-      gameTab.setAttribute('aria-current',log?'false':'page');logTab.setAttribute('aria-current',log?'page':'false');
+      for(const [key,tab] of Object.entries(pageButtons))tab.setAttribute('aria-current',section===key?'page':'false');
       const p=state();
       summary.hidden=log;
       if(!log){
-        const values=[data.users.length,data.users.filter(u=>flags(u)>0).length,data.users.filter(u=>u.online).length];
+        const values=[data.users.length,data.users.filter(u=>flags(u)>0).length,data.users.filter(u=>u.online).length,data.users.filter(u=>u.block).length];
         summary.replaceChildren(...modes.map(([key,name,pic],i)=>{
           const b=button('d-stat d-stat-'+key,name,()=>{
             if(p.mode===key)return;
@@ -155,13 +163,14 @@
       search.autocomplete='off';search.value=p.q;label(search,'Поиск по '+(log?'журналу':'игрокам'));
       search.addEventListener('input',()=>{p.q=search.value;p.page=0;fill()});
       const tools=[block('d-search',icon('search'),search)];
-      if(log||p.mode==='alert')tools.push(dropdown('Фильтр по игре',gameOptions,p.game,v=>{p.game=Number(v);p.page=0;fill()},'filter'));
+      if(section==='audit'||p.mode==='alert')tools.push(dropdown('Фильтр по игре',gameOptions,p.game,v=>{p.game=Number(v);p.page=0;fill()},'filter'));
+      if(section==='blocks')tools.push(dropdown('Фильтр по действию',[['all','Все действия'],['block','Блокировка'],['unblock','Разблокировка']],p.mode,v=>{p.mode=v;p.page=0;fill()},'filter'));
       if(!log){
         const order=dropdown('Сортировка игроков',orderOptions,p.order,v=>sort(v,false),'sort');
         const flip=button('d-iconBtn d-flip',p.desc?'Сортировать по возрастанию':'Сортировать по убыванию',()=>sort(p.order,true),icon(p.desc?'down':'up'));
         tools.push(block('d-sort',order,flip))
       }
-      if(log)tools.push(span('d-logTotal','Записей в журнале · '+number(data.audit.length)));
+      if(log)tools.push(span('d-logTotal','Записей в журнале · '+number(records().length)));
       if(!log&&p.mode==='alert')tools.push(block('d-note',icon('alert'),note));
       toolbar.replaceChildren(...tools);
       fill()
@@ -170,10 +179,12 @@
       const p=state();p.desc=toggle&&p.order===key?!p.desc:key!=='name';p.order=key;p.page=0;render()
     }
     function fill(){
-      const p=state(),q=normalize(p.q);
-      const all=(log?data.audit:data.users).filter(x=>{
-        if(q&&![x.name,x.id,log?x.reason:''].some(y=>normalize(y).includes(q)))return false;
+      const p=state(),q=normalize(p.q),log=section!=='players',history=section==='blocks';
+      const all=records().filter(x=>{
+        if(q&&![x.name,x.id,x.targetId,x.reason,x.restored?.reason].some(y=>normalize(y).includes(q)))return false;
+        if(history)return p.mode==='all'||(p.mode==='block')===x.blocked;
         if(log)return p.game<0||x.game===p.game;
+        if(p.mode==='blocked')return !!x.block;
         if(p.mode==='alert')return p.game<0?flags(x)>0:x.flags[p.game]>0;
         return p.mode!=='online'||x.online;
       });
@@ -185,12 +196,12 @@
       if(!n){
         const filtered=q||p.game>=0||p.mode!=='all';
         const text=filtered?'Ничего не найдено':log?'В журнале пока нет записей':'Здесь появятся игроки';
-        const sub=filtered?'Попробуйте изменить запрос или фильтр.':log?'После обнуления здесь сохранятся причина и прежний результат.':'Список обновится по кнопке «Обновить».';
+        const sub=filtered?'Попробуйте изменить запрос или фильтр.':history?'Здесь сохранятся причины и время блокировок и разблокировок.':log?'После обнуления здесь сохранятся причина и прежний результат.':'Список обновится по кнопке «Обновить».';
         const clear=filtered?button('d-button','Сбросить фильтры',()=>{Object.assign(p,makePage());render()},'Сбросить фильтры'):null;
         body.replaceChildren(block('d-empty',icon('empty'),el('b','',text),span('',sub),clear));return;
       }
-      const table=el('table',log?'d-table d-audit':'d-table d-roster');
-      label(table,log?'История обнулений':'Результаты игроков');
+      const table=el('table',history?'d-table d-audit d-history':log?'d-table d-audit d-resets':'d-table d-roster');
+      label(table,history?'История блокировок':log?'История обнулений':'Результаты игроков');
       const head=el('tr','');
       function column(name,key,art){
         const th=el('th','');th.scope='col';
@@ -202,17 +213,19 @@
         }else th.append(name);
         head.append(th)
       }
-      if(log){
-        ['Дата · МСК','Игрок','Игра','До обнуления','Причина'].forEach(s=>column(s))
+      if(history){
+        ['Дата · МСК','Игрок','Действие','Причина'].forEach(s=>column(s))
+      }else if(log){
+        ['Дата · МСК','Игрок','Игра','Обнуление','Причина','Восстановление'].forEach(s=>column(s))
       }else{
         column('Игрок','name');games.forEach((g,i)=>column(g,'g'+i,cover(i)));column('Сигналы','flag');column('Активность · МСК','recent');column('')
       }
       const tbody=el('tbody','');
-      for(const row of items)tbody.append(log?auditRow(row):playerRow(row));
+      for(const row of items)tbody.append(history?historyRow(row):log?auditRow(row):playerRow(row));
       table.append(el('thead','',head),tbody);body.replaceChildren(table);
       const pagesBar=block('d-pages');
       const go=to=>{
-        p.page=to;fill();toolbar.scrollIntoView({block:'start'});body.querySelector('.d-user')?.focus({preventScroll:true})
+        p.page=to;fill();toolbar.scrollIntoView({block:'start'});body.querySelector('.d-user,.d-restore')?.focus({preventScroll:true})
       };
       if(pages>1){
         const before=button('d-iconBtn','Предыдущая страница',()=>go(p.page-1),icon('left'));before.disabled=p.page===0;
@@ -230,7 +243,7 @@
       return td('d-player',b)
     }
     function playerRow(u){
-      const row=el('tr','d-clickRow',userCell(u));
+      const row=el('tr',u.block?'d-clickRow d-blockedRow':'d-clickRow',userCell(u));
       row.addEventListener('click',event=>{if(!event.target.closest('button'))openUser(u,row.querySelector('button'))});
       games.forEach((name,i)=>{
         const score=el('strong','',number(u.best[i]));
@@ -238,17 +251,46 @@
         cell.title=name+' · '+unit(i)+' '+number(u.done[i])+' · Сигналы '+number(u.flags[i]);
         label(cell,name+'. Очки '+number(u.best[i])+'. Сигналы '+number(u.flags[i]));row.append(cell)
       });
-      row.append(td('d-flags',warning(flags(u))),td('d-activity',u.online?span('d-live','В сети'):dateCell(u.lastSeen)),td('d-more',icon('right')));
+      const activity=u.block?span('d-locked',icon('lock'),'Заблокирован'):u.online?span('d-live','В сети'):dateCell(u.lastSeen);
+      if(u.block)activity.title='Блокировка · '+dateTime(u.block.at)+' МСК';
+      row.append(td('d-flags',warning(flags(u))),td('d-activity',activity),td('d-more',icon('right')));
       return row
     }
-    function auditRow(a){
+    function identityCell(a){
       const identity=block('d-userText',el('b','',a.name),el('small','',a.id));identity.title=a.id;
-      return el('tr','',td('d-aTime',dateCell(a.at)),td('d-aPlayer',identity),td('d-aGame',span('',cover(a.game),games[a.game])),
-        td('d-aScore',el('b','',number(a.score)+' → 0'),el('small','',unit(a.game)+' '+number(a.done)+' → 0')),td('d-reason',a.reason))
+      return td('d-aPlayer',identity)
+    }
+    function historyRow(a){
+      const action=a.blocked?span('d-locked',icon('lock'),'Блокировка'):span('d-unlocked',icon('unlock'),'Разблокировка');
+      return el('tr','',td('d-aTime',dateCell(a.at)),identityCell(a),td('d-aAccess',action),td('d-reason',a.reason))
+    }
+    const change=(x,y)=>number(x)+' → '+number(y);
+    function restoreCell(a){
+      const r=a.restored;
+      if(r){
+        const info=el('details','d-restored',el('summary','',icon('check'),'Восстановлено',icon('chevron')),
+          el('small','',dateTime(r.at)+' МСК'),
+          el('b','',change(r.priorScore,r.score)),
+          el('small','',unit(a.game)+' '+change(r.priorDone,r.done)),
+          block('d-reason',r.reason));
+        return td('d-aRestore',info)
+      }
+      const u=data.users.find(p=>p.id===a.targetId);
+      if(!u||!a.entry)return td('d-aRestore',el('small','','Запись недоступна'));
+      const b=button('d-button d-restore','Восстановить · '+a.name+' · '+games[a.game],
+        ()=>confirm(u,'restore',a.game,a),icon('restore'),'Восстановить');
+      b.disabled=stale;
+      if(stale)b.title='Сначала обновите список';
+      const rename=u.id!==a.id||u.name!==a.name;
+      return td('d-aRestore',b,rename?el('small','','Сейчас · '+u.name):null)
+    }
+    function auditRow(a){
+      return el('tr','',td('d-aTime',dateCell(a.at)),identityCell(a),td('d-aGame',span('',cover(a.game),games[a.game])),
+        td('d-aScore',el('b','',change(a.score,0)),el('small','',unit(a.game)+' '+change(a.done,0))),td('d-reason',a.reason),restoreCell(a))
     }
     function openUser(u,focusBack){
       if(busy||disposed||drawer.open)return;
-      selected=u;opener=focusBack;renderUser();drawer.showModal()
+      selected=u;opener=focusBack;renderUser();drawer.showModal();drawer.scrollTop=0
     }
     function closeDrawer(){
       if(busy||confirming)return;
@@ -264,9 +306,17 @@
       const x=button('d-iconBtn','Закрыть профиль',closeDrawer,icon('close'));
       const top=block('d-drawerTitle',avatar(u,true),block('d-idText',name,span('','ID '+u.id)),x);
       const when=block('d-when',u.online?span('d-live','В сети'):span('d-muted','Не в сети'),span('',validTime(u.lastSeen)?'Активность '+dateTime(u.lastSeen)+' МСК':'Время активности неизвестно'));
+      const access=u.block?'Разблокировать':'Заблокировать';
+      const accessBtn=button('d-button '+(u.block?'d-restore':'d-restrict'),access,
+        ()=>confirm(u,u.block?'unblock':'block'),icon(u.block?'unlock':'lock'),access);
+      accessBtn.disabled=stale;
+      const accessInfo=u.block?
+        block('d-accessInfo',span('d-locked',icon('lock'),'Игрок заблокирован'),el('small','',dateTime(u.block.at)+' МСК'),block('d-reason',u.block.reason)):
+        block('d-accessInfo',el('b','','Доступ к рейтингу'),el('small','','Игрок может участвовать во всех играх.'));
+      const accessCard=block(u.block?'d-access d-restricted':'d-access',accessInfo,accessBtn);
       const records=block('d-records');
       games.forEach((g,i)=>{
-        const reset=button('d-action','Обнулить · '+g,()=>confirm(u,i),icon('reset'),span('','Обнулить'));
+        const reset=button('d-action','Обнулить · '+g,()=>confirm(u,'reset',i),icon('reset'),span('','Обнулить'));
         reset.disabled=stale||!(u.best[i]||u.done[i]);if(reset.disabled)reset.title=stale?'Сначала обновите список':'Результат уже нулевой';
         const meta=span('d-gameInfo',el('b','',g),el('small','',unit(i)+' '+number(u.done[i])));
         records.append(block('d-record',cover(i),meta,u.flags[i]?warning(u.flags[i]):null,el('strong','',number(u.best[i])),reset))
@@ -284,7 +334,7 @@
         events.replaceChildren(...items)
       }
       renderEvents();
-      drawer.replaceChildren(block('d-drawerIn',top,when,el('h3','','Рекорды'),records,
+      drawer.replaceChildren(block('d-drawerIn',top,when,accessCard,el('h3','','Рекорды'),records,
         block('d-subheading',el('h3','','Последние события'),flags(u)?warning(flags(u)):null),
         block('d-note',icon('alert'),note),block('d-eFilters',filter,choose),events))
     }
@@ -292,22 +342,53 @@
       if(busy)return;ask.close();confirming=false
     }
     ask.addEventListener('cancel',e=>{e.preventDefault();closeAsk()});
-    function confirm(u,game){
-      if(disposed||busy||stale||confirming||selected!==u)return;
+    function confirm(u,op,game,entry){
+      const restore=op==='restore',reset=op==='reset',scoreAction=restore||reset,positive=restore||op==='unblock';
+      const current=()=>restore?section==='audit'&&data.audit.includes(entry)&&entry.targetId===u.id&&!entry.restored:selected===u;
+      if(disposed||busy||stale||confirming||!current())return;
       confirming=true;
-      const h=el('h2','','Обнулить результат?');h.id='d-prompt';
-      const prompt=block('d-chosen',cover(game),block('',el('b','',games[game]),el('small','',u.name+' · ID '+u.id)));
-      const summary=block('d-wipe',block('',span('','Рекорд'),el('b','',number(u.best[game])+' → 0')),
-        block('',span('',unit(game)),el('b','',number(u.done[game])+' → 0')));
+      const [heading,verb,reasonLabel,success]={
+        reset:['Обнулить результат?','Обнулить результат','Причина обнуления','Результат обнулён'],
+        restore:['Восстановить результат?','Восстановить','Причина восстановления','Результат восстановлен'],
+        block:['Заблокировать игрока?','Заблокировать','Причина блокировки','Игрок заблокирован'],
+        unblock:['Разблокировать игрока?','Разблокировать','Причина разблокировки','Доступ к рейтингу открыт']
+      }[op];
+      const h=el('h2','',heading);h.id='d-prompt';
+      const prompt=scoreAction?
+        block('d-chosen',cover(game),block('',el('b','',games[game]),el('small','',u.name+' · ID '+u.id))):
+        block('d-chosen',avatar(u),block('',el('b','',u.name),el('small','','ID '+u.id)));
+      const detail=block('d-preview');
+      let help;
+      if(scoreAction){
+        const score=restore?Math.max(u.best[game],entry.score):0,done=restore?Math.max(u.done[game],entry.done):0;
+        if(restore){
+          const previous=block('d-source',el('b','','Обнуление · '+dateTime(entry.at)+' МСК'),
+            span('','Рекорд '+number(entry.score)+' · '+unit(game)+' '+number(entry.done)),
+            block('d-reason',entry.reason));
+          if(entry.id!==u.id||entry.name!==u.name)previous.append(el('small','','Прежний профиль · '+entry.name+' · ID '+entry.id));
+          detail.append(previous)
+        }
+        detail.append(block('d-wipe',block('',span('','Рекорд'),el('b','',change(u.best[game],score))),
+          block('',span('',unit(game)),el('b','',change(u.done[game],done)))));
+        if(restore)help='Сравним текущие и прежние результаты. Для каждого показателя сохраним большее значение.'+(u.block?' Игрок останется заблокированным.':'');
+        else help='Рекорд и '+(game===0?'счётчик сотен нажатий':'пройденные уровни')+' этой игры обнулятся, текущие партии завершатся. Результат можно вернуть из журнала обнулений.'
+      }else if(op==='block'){
+        help='Рейтинговые партии завершатся на всех устройствах игрока. Его результаты исчезнут из общих таблиц. Очки и уровни сохранятся. Останется доступна тренировка.'
+      }else{
+        detail.append(block('d-source',el('b','','Блокировка · '+dateTime(u.block.at)+' МСК'),block('d-reason',u.block.reason)));
+        help='Игрок снова сможет участвовать в рейтингах на всех устройствах. В таблицы вернутся сохранённые результаты. Обнулённые рекорды можно восстановить отдельно.'
+      }
       const input=el('textarea','');input.id='d-reason';input.rows=3;input.minLength=3;input.maxLength=160;input.required=true;
       input.placeholder='Укажите основание для записи в журнале';
-      const why=el('label','','Причина обнуления');why.htmlFor=input.id;
+      const why=el('label','',reasonLabel);why.htmlFor=input.id;
       const counter=span('d-counter','0 / 160');
       const cancel=button('d-button','Отмена',closeAsk,'Отмена');
-      const submit=el('button','d-button d-danger','Обнулить результат');submit.type='submit';submit.disabled=true;
+      const submit=el('button',positive?'d-button d-positive':'d-button d-danger',verb);submit.type='submit';submit.disabled=true;
       const error=block('d-validation');error.setAttribute('role','alert');error.hidden=true;
-      const warning=el('p','d-help','Рекорд и '+(game===0?'счётчик сотен нажатий':'пройденные уровни')+' этой игры обнулятся, текущие партии завершатся. В остальных играх результаты сохранятся. Отменить действие нельзя.');
-      const form=el('form','d-form',h,prompt,summary,warning,block('d-label',why,counter),input,el('small','d-hint','От 3 до 160 знаков в одну строку. Причина попадёт в журнал.'),error,block('d-actions',cancel,submit));
+      const warning=el('p',positive?'d-help d-info':'d-help',help);
+      const hint=el('small','d-hint','От 3 до 160 знаков в одну строку. Причина попадёт в журнал.');
+      hint.id='d-hint';warning.id='d-explain';input.setAttribute('aria-describedby','d-hint');ask.setAttribute('aria-describedby','d-explain');
+      const form=el('form','d-form',h,prompt,detail,warning,block('d-label',why,counter),input,hint,error,block('d-actions',cancel,submit));
       const oneLine=()=>!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(input.value);
       function valid(){return input.value.trim().length>=3&&input.value.length<=160&&oneLine()}
       input.addEventListener('input',()=>{
@@ -317,32 +398,35 @@
       });
       form.addEventListener('submit',async e=>{
         e.preventDefault();
-        if(!valid()||busy||disposed||!confirming||selected!==u||stale)return;
+        if(!valid()||busy||disposed||!confirming||!current()||stale)return;
         lock(true);cancel.disabled=input.disabled=submit.disabled=true;submit.textContent='Сохраняем…';
         try{
-          const next=await api.reset({id:u.id,game,revision:u.revision,reason:input.value.trim()});
+          const fields={id:u.id,revision:u.revision,reason:input.value.trim()};
+          if(reset)fields.game=game;
+          if(restore)fields.entry=entry.entry;
+          const next=await api[op](fields);
           if(disposed)return;
           data=next;stale=false;
-          ask.close();confirming=false;drawer.close();selected=null;opener=null;
-          render();message('Результат обнулён. '+u.name+' · '+games[game]+'. Запись добавлена в журнал.','success');
+          ask.close();confirming=false;if(drawer.open)drawer.close();selected=null;opener=null;
+          render();message(success+'. '+u.name+(scoreAction?' · '+games[game]:'')+'. Действие записано в журнал.','success');
           status.scrollIntoView({block:'nearest'})
         }catch(e){
           if(disposed||e?.status===401)return;
-          if(e?.status===409){
-            ask.close();confirming=false;drawer.close();selected=null;opener=null;stale=true;
+          if(e?.status===409||e?.status===404){
+            ask.close();confirming=false;if(drawer.open)drawer.close();selected=null;opener=null;stale=true;
             try{
               const next=await api.refresh();if(disposed)return;
               data=next;stale=false;render();
-              message('Результат изменился. Список обновлён. Проверьте данные игрока и подтвердите действие заново.')
-            }catch(err){if(!disposed&&err?.status!==401)message('Данные устарели. Обновите список перед обнулением.')}
+              message('Данные изменились. Список обновлён. Проверьте запись перед повторным действием.')
+            }catch(err){if(!disposed&&err?.status!==401){render();message('Данные устарели. Обновите список перед следующим действием.')}}
             if(!disposed)status.scrollIntoView({block:'nearest'})
           }else{
-            error.textContent=e?.message||'Не удалось обнулить результат.';error.hidden=false;
-            submit.textContent='Обнулить результат';input.disabled=cancel.disabled=false;submit.disabled=!valid()
+            error.textContent=e?.message||'Не удалось сохранить изменение.';error.hidden=false;
+            submit.textContent=verb;input.disabled=cancel.disabled=false;submit.disabled=!valid()
           }
         }finally{if(!disposed)lock(false)}
       });
-      ask.replaceChildren(form);ask.showModal();input.focus()
+      ask.replaceChildren(form);ask.showModal();input.focus({preventScroll:true});ask.scrollTop=0
     }
     render();
     return ()=>{

@@ -142,7 +142,8 @@ test('Сброс затрагивает ровно одну игру, закры
   const out=await remove(request),p=out.users[0];
   assert.deepEqual(p.best,[1,0,0,0]);assert.deepEqual(p.done,empty);
   assert.deepEqual(p.flags,before.flags);assert.deepEqual(p.events,before.events);
-  assert.deepEqual(out.audit,[{at:out.now,id,name:'Рыжий Лис',game:1,score:60,done:1,reason:request.reason}]);
+  assert.match(out.audit[0].entry,/^[0-9a-f]{32}$/);
+  assert.deepEqual(out.audit,[{entry:out.audit[0].entry,targetId:id,restored:null,at:out.now,id,name:'Рыжий Лис',game:1,score:60,done:1,reason:request.reason}]);
   await assert.rejects(send({run:play(fruit,7200)}),{status:409});
   await assert.rejects(send({...device,run:command(later,'resume')}),{status:409});
   tick(200);

@@ -56,7 +56,7 @@
    if(channel)channel.postMessage('logout')
  };
  const refresh=()=>post('list',{lab:preview});
- const reset=fields=>post('reset',{...fields,lab:preview});
+ const action=op=>fields=>post(op,{...fields,lab:preview});
  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('vat-panel-exit'):null;
  if(channel)channel.onmessage=({data})=>{if(data==='logout')show(false,'Вы вышли из панели.')};
  async function init(){
@@ -65,7 +65,7 @@
      const s=await post('status');
      if(!s.active){show(s.setup,Object.hasOwn(alerts,hint)?alerts[hint]:'');return}
      const data=await refresh();
-     cleanup=window.mountDesk(desk,data,{refresh,reset,logout});
+     cleanup=window.mountDesk(desk,data,{refresh,logout,reset:action('reset'),block:action('block'),unblock:action('unblock'),restore:action('restore')});
      gate.hidden=true;desk.hidden=false;$('lab').hidden=!preview;
      const remaining=Math.max(0,Math.min(3600000,s.until-data.now));
      deadline=Date.now()+remaining;expiry=setTimeout(()=>show(false,alerts.expired),remaining);

@@ -368,3 +368,90 @@ test('Админка · пробные группы разных сессий н
   await f.login(); // Expired practice tables are pruned on the next session change.
   assert(!Array.from(f.guard.map.keys()).some(key=>key.startsWith('lab/')))
 });
+
+test('Админка · операции с доступом и возвратом рекордов требуют входа, своего домена и допустимых полей',async()=>{
+  const f=await fixture(),session=await f.login();
+  const me=(await (await f.post('list',session)).json()).users[0];
+  const base={id:me.id,revision:me.revision,reason:'Проверяем права'};
+  const before=await f.store.getWithMetadata(dataKey);
+  for(const op of ['block','unblock','restore']){
+    const fields=op==='restore'?{...base,entry:'c'.repeat(32)}:base;
+    for(const lab of [false,true]){
+      assert.equal((await f.post(op,'',{...fields,lab})).status,401);
+      assert.equal((await f.post(op,session,{...fields,lab},{Origin:'https://example.invalid'})).status,403);
+      assert.equal((await f.post(op,session,{...fields,lab},{'X-Vat-Panel':null})).status,403)
+    }
+    const invalid=[{owner:trusted.id},{lab:'false'},{lab:1},{score:55},{done:2},{blocked:true},{game:2},
+      {reason:' '},{reason:'ab'},{reason:'а'.repeat(161)},{reason:'x\nxx'},{id:null},{revision:[]}];
+    if(op==='restore')invalid.push({entry:null},{entry:undefined},{entry:{}});
+    else invalid.push({entry:'0'.repeat(32)});
+    for(const bad of invalid){
+      assert.equal((await f.post(op,session,{...fields,...bad})).status,400,op+' '+JSON.stringify(bad))
+    }
+  }
+  await f.post('logout',session);
+  for(const op of ['block','unblock','restore'])assert.equal((await f.post(op,session,base)).status,401);
+  assert.deepEqual(await f.store.getWithMetadata(dataKey),before)
+});
+
+test('Админка · один журнал для двух сеансов владельца, устаревшие команды отклоняются',async()=>{
+  const f=await fixture(),a=await f.login(),b=await f.login();
+  const list=async session=>(await f.post('list',session)).json();
+  const send=async(session,op,{users},fields={})=>{
+    const {id,revision}=users[0];
+    const r=await f.post(op,session,{id,revision,reason:'Решение владельца',...fields});
+    assert.equal(r.status,200,op);return r.json()
+  };
+  const initial=await list(a),original=initial.users[0];
+  const reset=await send(a,'reset',initial,{game:2});
+  const entry=reset.audit[0].entry;assert(entry);
+  const old={id:playerId,revision:reset.users[0].revision,reason:'Запрос из другой вкладки'};
+  const blocked=await send(b,'block',await list(b));
+  assert.equal(blocked.users[0].block.reason,'Решение владельца');
+  assert.equal((await f.post('restore',a,{...old,entry})).status,409);
+  assert.equal((await f.post('unblock',a,old)).status,409);
+  const restored=await send(a,'restore',await list(a),{entry});
+  assert.deepEqual(restored.users[0].block,blocked.users[0].block);
+  assert.deepEqual(restored.users[0].best,original.best);assert.deepEqual(restored.users[0].done,original.done);
+  assert.equal(restored.audit[0].restored.score,original.best[2]);
+  assert.equal((await f.post('restore',b,{...old,entry,revision:restored.users[0].revision})).status,409);
+  const freed=await send(b,'unblock',await list(b));
+  assert.equal(freed.users[0].block,null);
+  assert.deepEqual(freed.blocks.map(x=>[x.id,x.blocked]),[[playerId,false],[playerId,true]]);
+  assert.deepEqual(await list(a),freed);
+  f.tick(3600001);
+  assert.equal((await f.post('block',a,{...old,revision:freed.users[0].revision})).status,401)
+});
+
+test('Админка · ограничение доступа и возврат в пробной группе не затрагивают другие данные',async()=>{
+  const f=await fixture(),a=await f.login(),b=await f.login();
+  const list=async session=>(await f.post('list',session,{lab:true})).json();
+  const live=await f.store.getWithMetadata(dataKey),peer=await list(b);
+  const initial=await list(a),sample=initial.users.find(x=>x.flags[0]>0&&x.best[0]>0);
+  assert(sample);
+  const pick=d=>d.users.find(x=>x.id===sample.id);
+  const act=async(d,op,extra={})=>{
+    const {id,revision}=pick(d);
+    const p={id,revision,reason:'Тестовая группа',...extra};
+    for(const [sid,lab] of [[a,false],[b,true]]){
+      const cross=await f.post(op,sid,{...p,lab});
+      assert([404,409].includes(cross.status),op+' '+cross.status)
+    }
+    const r=await f.post(op,a,{...p,lab:true});assert.equal(r.status,200);return r.json()
+  };
+  const block=await act(initial,'block');
+  assert(pick(block).block);
+  const reset=await act(block,'reset',{game:0});
+  assert.equal(pick(reset).best[0],0);
+  const restore=await act(reset,'restore',{entry:reset.audit[0].entry});
+  assert.deepEqual(pick(restore).best,sample.best);
+  assert(pick(restore).block);
+  const end=await act(restore,'unblock');
+  assert.equal(pick(end).block,null);
+  assert.deepEqual(pick(end).flags,sample.flags);
+  assert.equal(end.blocks.length,2);
+  assert.equal(end.audit.length,1);
+  assert.deepEqual(await list(a),end);
+  assert.deepEqual(await list(b),peer);
+  assert.deepEqual(await f.store.getWithMetadata(dataKey),live)
+});

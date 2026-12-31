@@ -552,3 +552,6 @@ dialog.intro{max-width:min(94vw,445px)}
 @media(max-height:550px){.lamps7{max-width:216px;gap:8px}.challenge7 .chip{display:none}#paper .challenge7 p{font-size:13px;margin:6px auto}}
 #validation{position:absolute;z-index:5;pointer-events:none;left:50%;top:6px;transform:translateX(-50%);white-space:nowrap;background:#061937e6;padding:6px 12px;border-radius:20px}
 .verified7{display:block;color:#9ae3cc;margin-top:8px;font-size:13px}
+.restriction9{max-width:min(95%,610px);margin:12px auto;padding:10px 15px;border:1px solid #ffc57952;border-radius:15px;background:#1a203fe6;color:#ffdc91;font:700 14px/1.35 var(--ui);text-align:center;text-wrap:pretty}
+#trainingNotice9{max-width:100%;margin:12px 0 16px}
+#myRow:disabled,#myFace:disabled{opacity:1;cursor:default}

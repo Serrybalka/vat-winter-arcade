@@ -3069,6 +3069,31 @@ if(data6.version===7){
  rec=data6.best||zeros();earned=data6.done||zeros()
 }else{earned=zeros();who.ranks=zeros()}
 sound=data6.sound!==false;keep();
+const lockNotice9=document.createElement('div');
+lockNotice9.className='restriction9';lockNotice9.setAttribute('role','status');
+lockNotice9.textContent='Профиль заблокирован. Доступны тренировки без сохранения очков.';
+lockNotice9.hidden=true;$('#presence').after(lockNotice9);
+function updateAccess9(){
+ const locked=!!who.blocked;
+ if(locked&&audit&&!audit.practice&&!audit.failed&&state!=='over'){
+   verificationError(audit,{status:423})
+ }
+ if(!locked&&audit?.suspended&&state!=='over'){
+   auditNote('Тренировка · без рейтинга',true);
+   if(state==='check'&&modal==='offline'){
+     display('offline',quit+'<h2 id="modalHeading">Блокировка снята</h2><p>Чтобы снова играть на рекорд, начни новую партию.</p><button class="simple back6" data-act="home">К играм</button>')
+   }
+ }
+ if(modal==='profile'||modal==='link'&&locked)profile6();
+ if(modal==='info'||modal==='result'){
+   $('#training7')?.remove();
+   const notice=$('#trainingNotice9');
+   if(notice)notice.hidden=!locked;
+   dealStart();
+   const again=$('[data-act=again]');
+   if(again&&!changing)again.innerHTML=icon('again')+(locked?'Тренировка':'Ещё раз')
+ }
+}
 function statusPacket(opts={}){
  return {...(testing6?{qa:true,group:group6}:{}),tab:tabKey,token,owner:who.id,seq:++seq,at:document.hidden?-2:state==='play'&&!audit?.practice&&!audit?.failed?active:-1,...(modal==='scores'?{board:activeBoard}:{}),...opts}
 }
@@ -3092,6 +3117,10 @@ function connect(opts={},accept){
      }
      if(!packet.me)throw Error('Нет данных');
    }catch(e){
+     if(e.status===423&&q.seq>applied){
+       applied=q.seq;who.blocked=true;who.ranks=zeros();
+       keep();showOnline();updateAccess9();soon()
+     }
      if(!e.status||e.status>=500){
        if(q.seq>=applied){network=false;showOnline()}
        throw Error('Нет связи с сервером проверки. Попробуй ещё раз.')
@@ -3102,8 +3131,10 @@ function connect(opts={},accept){
      applied=q.seq;
      const m=packet.me;
      rec=m.best.slice();earned=m.done.slice();
-     who={id:m.id,name:m.name,avatar:m.avatar,ranks:m.ranks,history:m.history};
+     const changed=!!who.blocked!==!!m.blocked;
+     who={id:m.id,name:m.name,avatar:m.avatar,ranks:m.ranks,history:m.history,blocked:!!m.blocked};
      network=true;metrics=packet;networkTime=Date.now();keep();showOnline();
+     if(changed)updateAccess9();
      if(modal==='scores'&&q.board===activeBoard&&packet.rows)fillRows(packet.rows);
    }
    if(accept)accept(packet);
@@ -3111,7 +3142,7 @@ function connect(opts={},accept){
  };
  const next=queue.then(run);queue=next.catch(()=>{});return next
 }
-function ping(){clearTimeout(retry);if(!document.hidden&&!audit?.practice)connect().catch(()=>{})}
+function ping(){clearTimeout(retry);if(!document.hidden&&(!audit?.practice||state==='over'||who.blocked))connect().catch(()=>{})}
 function soon(ms=140){
  clearTimeout(retry);retry=setTimeout(ping,ms)
 }
@@ -3131,10 +3162,11 @@ window.addEventListener('storage',e=>{
  if(e.key!==key6||testing6)return;
  const s=backup();
  // A second tab may have linked another device. Re-read from the server only.
- if(s.token===token&&s.who?.id!==who.id&&!document.hidden)soon()
+ if(s.token===token&&(s.who?.id!==who.id||!!s.who?.blocked!==!!who.blocked)&&!document.hidden)soon()
 });
 setInterval(()=>{if(!document.hidden&&Date.now()-networkTime>9000)ping()},12000);
 function showOnline(){
+ lockNotice9.hidden=!who.blocked;
  document.body.classList.toggle('disconnected',network!==true);
  const info=network===true,unk=network===null?'…':'—';
  $('#presence').innerHTML=info?'<b>В сети '+metrics.online+'</b><i></i>Играют '+metrics.playing:network===null?'Подключаемся…':'Нет связи · доступна тренировка';
@@ -3191,7 +3223,7 @@ function prizeSheet(i,page){
  describe(Math.max(from+1,Math.min(from+50,completed+1)));
  if(!i){$('#prev6').onclick=()=>prizeSheet(i,first-1);$('#next6').onclick=()=>prizeSheet(i,first+1)}
 }
-const connectionNote=()=>!persistent?'Браузер блокирует сохранение профиля. Подключи другое устройство до выхода.':network?'Профиль синхронизирован':network===null?'Подключаемся…':'Нет связи с сервером рекордов.';
+const connectionNote=()=>who.blocked?'Профиль заблокирован. Рекорды скрыты из общего рейтинга.':!persistent?'Браузер блокирует сохранение профиля. Подключи другое устройство до выхода.':network?'Профиль синхронизирован':network===null?'Подключаемся…':'Нет связи с сервером рекордов.';
 function profile6(){
  let avatar=who.avatar;
  display('profile',quit+'<h2 id="modalHeading">Мой профиль</h2><div class="identity"><button id="myFace" aria-label="Выбрать аватар">'+toy(avatar)+'</button><div><b id="myName"></b><span id="syncNote"></span></div><button id="edit6" class="link6">Изменить</button></div>'+
@@ -3200,6 +3232,8 @@ function profile6(){
  config.map((a,i)=>'<button class="item medalItem '+a.color+'" data-route="'+i+'"><span class="poster"></span><span><b>'+a.title+'</b><small>'+(i?'Уровни '+earned[i]+' / 50':tapRank(rec[i]))+(network&&who.ranks[i]?' · №'+who.ranks[i]:'')+'</small></span><strong>'+fmt(rec[i])+'</strong>'+icon('arrow')+'</button>').join('')+
  historyBlock()+'<p class="note">Выбери игру выше, чтобы посмотреть награды за каждый этап.</p><button class="linkBox" id="pairing">Подключить другое устройство '+icon('arrow')+'</button>');
  $('#myName').textContent=who.name;$('#syncNote').textContent=connectionNote();$('#nick').value=who.name;
+ $('#myFace').disabled=$('#edit6').hidden=$('#pairing').hidden=!!who.blocked;
+ if(who.blocked)$('#myFace').setAttribute('aria-label','Аватар');
  $('#edit6').onclick=$('#myFace').onclick=()=>{
     $('#editForm').hidden=!$('#editForm').hidden;
     if(!$('#editForm').hidden){$('#nick').value=who.name;$('#nick').focus();$('#nick').select()}
@@ -3236,7 +3270,9 @@ function fillRows(rows){
  const box=$('#boardRows');if(!box)return;
  $('#boardSize').textContent=rows.length+' '+word(rows.length,'игрок','игрока','игроков')+' · '+metrics.counts[activeBoard]+' в игре';
  const rank=who.ranks[activeBoard];
- $('#myRow').innerHTML=toy(who.avatar)+'<div><b>'+(rank?'Моё место · №'+rank:'Мой результат')+'</b><small>'+(rank?'Личный рекорд':'Сыграй, чтобы занять место')+'</small></div><strong>'+fmt(rec[activeBoard])+'</strong>';
+ $('#myRow').disabled=!!who.blocked;
+ $('#myRow').setAttribute('aria-label',who.blocked?'Профиль заблокирован. Рекорд скрыт':'Перейти к моей строке');
+ $('#myRow').innerHTML=toy(who.avatar)+'<div><b>'+(rank?'Моё место · №'+rank:'Мой результат')+'</b><small>'+(who.blocked?'Профиль заблокирован. Рекорд скрыт':rank?'Личный рекорд':'Сыграй, чтобы занять место')+'</small></div><strong>'+fmt(rec[activeBoard])+'</strong>';
  const pos=box.scrollTop;
  const fragment=document.createDocumentFragment();
  for(const r of rows){
@@ -3246,6 +3282,7 @@ function fillRows(rows){
    fragment.append(el)
  }
  box.replaceChildren(fragment);box.scrollTop=pos
+ if(!rows.length)box.textContent='В рейтинге пока нет игроков.'
 }
 function ranking(i=0){
  if(state==='saving'||state==='check')return;
@@ -5016,7 +5053,7 @@ function dealStart(){
  const ids=suites6[modeIndex],waiting=ids.filter(id=>!decoded6.has(id));
  const retry=waiting.some(id=>broken6.has(id));
  start.disabled=!!waiting.length&&!retry;
- if(!waiting.length){start.innerHTML=icon('play')+'Начать игру';return}
+ if(!waiting.length){start.innerHTML=icon('play')+(who.blocked?'Начать тренировку':'Начать игру');return}
  if(retry){start.textContent='Повторить загрузку';return}
  start.textContent='Загружаем игру · '+(ids.length-waiting.length)+' / '+ids.length
 }
@@ -5045,6 +5082,7 @@ function info(i){gamePrepare(i);const loaded=ready6(i);
  if(modal!=='info')returnMenu=modal;
  modeIndex=i;let a=config[i];
  display('info',quit+'<div class="details '+a.color+'"><div class="visual"><span class="poster"></span></div><div class="about"><div class="chip">'+a.genre+'</div><h2 id="modalHeading">'+a.title+'</h2><p>'+a.desc+'</p><div class="instructions"><p><strong>Как играть</strong><br>'+a.play+'</p><p>'+a.extra+'</p></div><button id="start" data-act="start" class="cta" '+(loaded?'':'disabled')+'>'+icon('play')+(loaded?'Начать игру':'Загружаем…')+'</button></div></div>',true);prioritize6(i,true)
+ const notice=lockNotice9.cloneNode(true);notice.id='trainingNotice9';$('#start').before(notice)
 }
 
 function collect(){
@@ -5149,6 +5187,14 @@ function auditNote(text,bad=false){
 function verificationError(t,error){
   t.failed=true;t.events=[];
   if(audit!==t)return;
+  if(error?.status===423){
+    t.suspended=true;
+    auditNote('Блокировка · без рейтинга',true);
+    if(state==='check'){
+      display('offline',quit+'<h2 id="modalHeading">Профиль заблокирован</h2><p>Проверка завершена. Ты можешь начать тренировку без сохранения очков.</p><button class="simple back6" data-act="home">К играм</button>')
+    }
+    return
+  }
   auditNote(error?.status?'Проверка прервана · без рейтинга':'Нет связи · без рейтинга',true);
   if(state==='check'){
     display('offline',quit+'<h2 id="modalHeading">Проверка прервана</h2><p>В рейтинге осталась последняя подтверждённая серия. Начни новую попытку, когда соединение восстановится.</p><button class="simple back6" data-act="home">К играм</button>')
@@ -5214,6 +5260,7 @@ async function requestRound(i,practice=false){
   if(changing)return;
   const epoch=++startEpoch,btn=$('#start')||$('[data-act=again]');
   if(!btn)return;
+  if(who.blocked)practice=true;
   changing=true;btn.disabled=true;btn.textContent='Готовим игру…';
   enableAudio();
   let ticket;
@@ -5226,6 +5273,13 @@ async function requestRound(i,practice=false){
     if(!btn.isConnected||!panel.open||epoch!==startEpoch){soon();return}
   }catch(e){
     if(btn.isConnected&&panel.open&&epoch===startEpoch){
+      if(e.status===423){
+        btn.disabled=false;btn.textContent='Начать тренировку';
+        if(!$('#trainingNotice9')){
+          const notice=lockNotice9.cloneNode(true);notice.id='trainingNotice9';btn.parentNode.before(notice)
+        }
+        return
+      }
       btn.disabled=false;btn.textContent='Повторить подключение';
       if(!$('#training7')){
         const box=document.createElement('div');box.id='training7';
@@ -5314,10 +5368,12 @@ async function finish(txt){
  await checkpoint(t,'finish');
  if(audit!==t||state!=='saving')return;
  auditNote('');state='over';
- if(t.failed||t.practice)txt+=' Попытка не подтверждена. В рейтинге остался проверенный рекорд.';
+ if(t.practice||t.suspended)txt+=' Тренировочные очки не сохраняются.';
+ else if(t.failed)txt+=' Попытка не подтверждена. В рейтинге остался проверенный рекорд.';
  const a=config[active],fresh=rec[active]>topBefore,newToys=tier(active,rec[active])-tier(active,topBefore);
  const unlocked=tier(active,rec[active]),msg=(unlocked===4?(newToys>0?'':'Все четыре игрушки твои!'):'Следующая игрушка — '+names[active*4+unlocked].toLowerCase()+'. Цель — '+pts(a.goals[unlocked])+'.');
  display('result',quit+'<div class="center '+a.color+'"><div class="chip">'+icon('cup')+(fresh?'Новый рекорд!':'Итоги игры')+'</div><h2 id="modalHeading">'+title6(active,currentLevel)+'</h2><div class="scoreline"><div>Счёт<strong>'+fmt(score)+'</strong></div><div>Рекорд<strong>'+fmt(rec[active])+'</strong></div></div><p>'+txt+(high>score?' Лучший счёт за раунд — '+high+'.':'')+'</p><div class="resultToys">'+a.goals.map((v,j)=>'<span class="'+(j<unlocked?'':'missing')+'">'+toy(active*4+j)+'</span>').join('')+'</div><p class="note">'+(newToys>0?'В коллекции '+newToys+' '+word(newToys,'новая игрушка','новые игрушки','новых игрушек')+'! ':'')+msg+'</p><div class="btnbar"><button class="simple" data-act="home">'+icon('back')+'К играм</button><button class="cta" data-act="again">'+icon('again')+'Ещё раз</button></div></div>');
+ if(who.blocked)$('[data-act=again]').textContent='Тренировка';
  if(fresh)celebration(4)
 }
 function toLobby(){
