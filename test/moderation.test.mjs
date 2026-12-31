@@ -187,7 +187,7 @@ test('Обратная совместимость, срок онлайн, про
   assert(p.online);assert.equal(p.lastSeen,(await read()).now);
   assert.deepEqual(p.flags,empty);
   tick(45000);assert.equal((await user()).online,false);
-  for(const fields of [{game:4},{game:'2'},{reason:' '},{reason:'abc\nxyz'},{reason:'z'.repeat(201)},
+  for(const fields of [{game:4},{game:'2'},{reason:' '},{reason:'abc\nxyz'},{reason:'z'.repeat(161)},
     {id:'constructor'},{revision:null}]){
     await assert.rejects(remove({...req,...fields}),{status:400})
   }

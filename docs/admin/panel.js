@@ -67,7 +67,7 @@
     const n=el('time','d-date',dt.format(t),el('small','',tm.format(t)));
     n.dateTime=new Date(t).toISOString();n.title=dateTime(t)+' МСК';return n
   }
-  const warning=n=>n?span('d-flag',icon('alert'),number(n)):span('d-muted','—');
+  const warning=n=>n?label(span('d-flag',icon('alert'),number(n)),'Сигналы '+number(n)):span('d-muted','—');
   const gameOptions=[[-1,'Все игры'],...games.map((g,i)=>[i,g])];
   const orderOptions=[['recent','По активности'],['flag','По сигналам'],['name','По имени'],...games.map((g,i)=>['g'+i,g])];
   const modes=[['all','Все игроки','users'],['alert','С сигналами','alert'],['online','В сети','pulse']];
@@ -162,6 +162,7 @@
         tools.push(block('d-sort',order,flip))
       }
       if(log)tools.push(span('d-logTotal','Записей в журнале · '+number(data.audit.length)));
+      if(!log&&p.mode==='alert')tools.push(block('d-note',icon('alert'),note));
       toolbar.replaceChildren(...tools);
       fill()
     }
@@ -211,7 +212,7 @@
       table.append(el('thead','',head),tbody);body.replaceChildren(table);
       const pagesBar=block('d-pages');
       const go=to=>{
-        p.page=to;fill();toolbar.scrollIntoView({block:'start'});body.querySelector('button')?.focus({preventScroll:true})
+        p.page=to;fill();toolbar.scrollIntoView({block:'start'});body.querySelector('.d-user')?.focus({preventScroll:true})
       };
       if(pages>1){
         const before=button('d-iconBtn','Предыдущая страница',()=>go(p.page-1),icon('left'));before.disabled=p.page===0;
@@ -224,7 +225,7 @@
     const td=(cl,...children)=>el('td',cl,...children);
     function userCell(u){
       const b=button('d-user','Открыть профиль · '+u.name,()=>openUser(u,b),
-        avatar(u),span('d-userText',el('b','',u.name),el('small','',u.online?'В сети':'ID '+u.id.slice(0,8))));
+        avatar(u),span('d-userText',el('b','',u.name),el('small','', 'ID '+u.id.slice(0,8))));
       b.title=u.name+' · '+u.id;
       return td('d-player',b)
     }
@@ -305,10 +306,15 @@
       const cancel=button('d-button','Отмена',closeAsk,'Отмена');
       const submit=el('button','d-button d-danger','Обнулить результат');submit.type='submit';submit.disabled=true;
       const error=block('d-validation');error.setAttribute('role','alert');error.hidden=true;
-      const warning=el('p','d-help','Рекорд и пройденные этапы этой игры будут обнулены. Остальные три игры сохранятся. Отменить действие нельзя.');
-      const form=el('form','d-form',h,prompt,summary,warning,block('d-label',why,counter),input,el('small','d-hint','От 3 до 160 знаков. Запись останется в журнале.'),error,block('d-actions',cancel,submit));
-      function valid(){const n=input.value.trim().length;return n>=3&&n<=160}
-      input.addEventListener('input',()=>{counter.textContent=input.value.length+' / 160';submit.disabled=busy||!valid();error.hidden=true});
+      const warning=el('p','d-help','Рекорд и '+(game===0?'счётчик сотен нажатий':'пройденные уровни')+' этой игры обнулятся, текущие партии завершатся. В остальных играх результаты сохранятся. Отменить действие нельзя.');
+      const form=el('form','d-form',h,prompt,summary,warning,block('d-label',why,counter),input,el('small','d-hint','От 3 до 160 знаков в одну строку. Причина попадёт в журнал.'),error,block('d-actions',cancel,submit));
+      const oneLine=()=>!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(input.value);
+      function valid(){return input.value.trim().length>=3&&input.value.length<=160&&oneLine()}
+      input.addEventListener('input',()=>{
+        counter.textContent=input.value.length+' / 160';submit.disabled=busy||!valid();
+        error.hidden=oneLine();
+        if(!error.hidden)error.textContent='Уберите переносы строк и невидимые символы.'
+      });
       form.addEventListener('submit',async e=>{
         e.preventDefault();
         if(!valid()||busy||disposed||!confirming||selected!==u||stale)return;
@@ -316,7 +322,7 @@
         try{
           const next=await api.reset({id:u.id,game,revision:u.revision,reason:input.value.trim()});
           if(disposed)return;
-          data=next;stale=false;selected=data.users.find(x=>x.id===u.id);
+          data=next;stale=false;
           ask.close();confirming=false;drawer.close();selected=null;opener=null;
           render();message('Результат обнулён. '+u.name+' · '+games[game]+'. Запись добавлена в журнал.','success');
           status.scrollIntoView({block:'nearest'})

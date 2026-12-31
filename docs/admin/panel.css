@@ -319,3 +319,5 @@ body:has(#desk dialog[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   #desk *,#desk *::before,#desk *::after{transition:none!important;animation:none!important}
 }
+
+#desk .d-tools .d-note{flex-basis:100%}
