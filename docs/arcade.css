@@ -594,3 +594,5 @@ body:has(.land.villageOn){position:relative}
  #lobby .blurb{margin-top:3cqw}
  #lobby .card .cta{margin-top:4cqw}
 }
+#village #firRight,#village #bunny{left:auto;right:0}
+#village canvas.feather{mask-image:linear-gradient(transparent,black 21%)}

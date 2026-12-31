@@ -7,16 +7,16 @@ window.villageScene=(()=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  const W=1672,H=941,strip=311;
  let active=true,inView=true,last=null,elapsed=0,dirty=true;
- let smoke,children,loaded=false,worldRight=W;
+ let woodland,smoke,children,loaded=false,worldRight=W;
  function resize(){
    const w=box.clientWidth,h=box.clientHeight;
    if(!w||!h)return false;
    // On a phone the centre crop would hide the chalet, so follow the
    // left-hand hillside and keep the full run inside the viewport.
    const compact=w<=950;
-   const sx=compact?Math.min(1.11,w/498):w/W;
-   const sy=compact?Math.min(sx*1.02,h/H):Math.min(h/H,1.26*sx);
-   const left=compact?-Math.max(0,Math.min(226*sx,280*sx-w*.106)):0;
+   const sx=compact?Math.min(1.11,w/699):w/W;
+   const sy=compact?Math.min(sx*1.12,h/H):Math.min(h/H,1.26*sx);
+   const left=compact?-Math.max(0,Math.min(214*sx,280*sx-w*.09)):0;
    worldRight=(w-left)/sx;
    image.style.width=(sx*W)+'px';image.style.height=(sy*H)+'px';
    image.style.left=left+'px';
@@ -27,6 +27,7 @@ window.villageScene=(()=>{
    screen.width=Math.round(w*dpr);screen.height=Math.round(zone*dpr);
    const dx=screen.width/w,dy=screen.height/zone;
    ctx.setTransform(dx*sx,0,0,dy*sy,dx*left,dy*(zone-sy*H));
+   woodland?.resize(w,h,sx,sy,dpr,compact);
    return true
  }
  function paint(){
@@ -34,7 +35,8 @@ window.villageScene=(()=>{
    if(dirty&&!resize())return;
    dirty=false;
    ctx.save();ctx.resetTransform();ctx.clearRect(0,0,screen.width,screen.height);ctx.restore();
-   smoke(ctx,elapsed,worldRight);children(ctx,elapsed)
+   smoke(ctx,elapsed,worldRight);children(ctx,elapsed);
+   woodland?.draw(elapsed,motion.matches)
  }
  function show(on){
    if(active===on)return;
@@ -44,7 +46,7 @@ window.villageScene=(()=>{
  function step(now,paused){
    if(!loaded||!active||!inView||document.hidden||paused){last=null;return}
    if(!dirty&&(motion.matches||(last!==null&&now-last<32)))return;
-   if(last!==null&&!motion.matches)elapsed+=Math.min(.1,(now-last)/1000);
+   if(last!==null&&!motion.matches)elapsed+=Math.max(0,(now-last)/1000);
    last=now;paint()
  }
  function invalidate(){dirty=true;last=null}
@@ -58,6 +60,7 @@ window.villageScene=(()=>{
  function init(){
    if(!image.naturalWidth||loaded)return;
    smoke=makeChimneys(image);children=makeSledHill();loaded=true;
+   woodland=window.makeWoodland?.(box,image,invalidate);
    paint()
  }
  if(image.complete)init();else image.addEventListener('load',init,{once:true});
