@@ -42,8 +42,35 @@ function setup() {
   const send = (device, options = {}) => exchange(store, {
     token: token(device), tab: tab('f'), seq: ++seq, at: -1, ...options
   }, () => now);
-  return {store, send, tick: ms => { now += ms; }};
+  // Prepare independent sessions before racing their conditional writes.
+  async function begin(device, game, options = {}) {
+    const {run: {id, stamp, turn}} = await send(device, {
+      ...options, at: game, run: {op: 'open', game}
+    });
+    return async ([until, events]) => {
+      now += until;
+      const response = await send(device, {
+        ...options, at: -1, run: {op: 'finish', id, stamp, turn: turn + 1, events, until}
+      });
+      assert.equal(response.run.closed, true);
+      return response;
+    };
+  }
+  async function play(device, game, input, options) {
+    const finish = await begin(device, game, options);
+    return finish(input);
+  }
+  return {store, send, begin, play, tick: ms => { now += ms; }};
 }
+
+// Each fixture holds a duration and legal input events. No score or level is sent.
+const presses = n => [200*n, Array.from({length: n}, (_,i) => [(i+1)*200, 0])];
+const fruit1 = [2600, [[500,0]]];
+const fruit2 = [4200, [[500,0],[2800,3]]];
+const orchard = [7000, [[500,0],[2800,3],[4200,1],[5600,2]]];
+const glide = [1700, []];
+const crystal = [400, [[300,0,3,0]]];
+const pair = [400, [[300,0,3,2]]];
 
 function presence(reply, online, counts, total) {
   assert.equal(reply.online, online);
@@ -78,62 +105,72 @@ test('Гость получает постоянный ник и аватар. �
 });
 
 test('Одновременное создание и обновление профилей не теряет записи и рекорды', async () => {
-  const {send, store} = setup();
-  const [a, b] = await Promise.all([
-    send('a', {at: 0, best: [100, 0, 0, 0]}),
-    send('b', {at: 1, best: [200, 0, 0, 0]})
-  ]);
+  const {send, store, begin, play} = setup();
+  const [a, b] = await Promise.all([send('a'), send('b', {at: 1})]);
   assert.notEqual(a.me.id, b.me.id);
   assert.ok(store.conflicts > 0);
+  await play('a', 0, presses(10));
+  await play('a', 2, glide);
+  const vat = await begin('a', 1, {tab: tab('1')});
+  const ice = await begin('a', 3, {tab: tab('2')});
   const previous = store.conflicts;
-  await Promise.all([
-    send('a', {tab: tab('1'), best: [1_000_123, 43, 0, 5], done: [0, 5, 0, 1]}),
-    send('a', {tab: tab('2'), best: [0, 4, 800, 9], done: [1, 0, 3, 5]})
-  ]);
+  await Promise.all([vat(orchard), ice(crystal)]);
   assert.ok(store.conflicts > previous);
-  const merged = await send('a', {best: [1, 1, 1, 1], done: [100_000, 1, 1, 1], at: 0});
+  await play('a', 0, presses(2));
+  await play('a', 1, fruit1);
+  await play('a', 3, pair);
+  const merged = await send('a', {at: 0});
   assert.equal(merged.me.id, a.me.id);
-  assert.deepEqual(merged.me.best, [1_000_123, 43, 800, 9]);
-  assert.deepEqual(merged.me.done, [10_001, 5, 3, 5]);
+  assert.deepEqual(merged.me.best, [10, 60, 5, 57]);
+  assert.deepEqual(merged.me.done, [0, 1, 0, 1]);
   presence(merged, 2, [1, 1, 0, 0], 2);
 });
 
 test('Связь устройств переносит лучшие достижения гостя один раз и сохраняет владельца', async () => {
-  const {send} = setup();
+  const {send, play} = setup();
   const profile = {name: 'Огонёк', avatar: 8};
-  const a = await send('a', {profile, best: [901, 0, 500, 7], done: [0, 1, 3, 1], requestCode: true});
-  const b = await send('b', {at: 1, best: [115, 124, 300, 41], done: [0, 5, 1, 7], requestCode: true});
+  await play('a', 0, presses(9));
+  await play('a', 2, glide);
+  await play('a', 3, pair);
+  const a = await send('a', {profile, requestCode: true});
+  await play('b', 0, presses(4));
+  await play('b', 1, orchard);
+  await play('b', 3, crystal);
+  const b = await send('b', {at: 1, requestCode: true});
   await send('b', {at: 2, tab: tab('3')});
   await assert.rejects(send('a', {link: a.code}), {status: 409});
   const linked = await send('b', {link: a.code, at: 2, board: 0});
   assert.equal(linked.me.id, a.me.id);
   assert.equal(linked.me.name, profile.name);
   assert.equal(linked.me.avatar, profile.avatar);
-  assert.deepEqual(linked.me.best, [901, 124, 500, 41]);
-  assert.deepEqual(linked.me.done, [9, 5, 3, 7]);
+  assert.deepEqual(linked.me.best, [9, 60, 5, 57]);
+  assert.deepEqual(linked.me.done, [0, 1, 0, 1]);
   presence(linked, 1, [0, 0, 1, 0], 1);
   assert.equal(linked.rows.length, 1);
   for (const code of [a.code, b.code]) {
     await assert.rejects(send('c', {link: code}), {status: 409});
   }
   const late = await send('b', {
-    owner: b.me.id, profile: {name: 'Прошлый', avatar: 2}, best: [9999, 200, 0, 0],
-    done: [0, 25, 30, 0], requestCode: true
+    owner: b.me.id, profile: {name: 'Прошлый', avatar: 2}, requestCode: true
   });
   assert.equal(late.code, undefined);
   assert.deepEqual(late.me, linked.me);
-  await send('b', {owner: a.me.id, best: [1000, 0, 0, 0]});
+  await play('b', 0, presses(12), {owner: a.me.id});
   const current = await send('a');
-  assert.equal(current.me.best[0], 1000);
-  assert.equal(current.me.done[0], 10);
+  assert.equal(current.me.best[0], 12);
+  assert.deepEqual(current.me.done, [0, 1, 0, 1]);
 });
 
 test('При смене профиля с общим владельцем чужой результат остаётся у прежнего игрока', async () => {
-  const {send} = setup();
-  const a = await send('a', {requestCode: true, best: [1500, 40, 0, 12]});
+  const {send, play} = setup();
+  await play('a', 0, presses(6));
+  await play('a', 1, orchard);
+  await play('a', 3, crystal);
+  const a = await send('a', {requestCode: true});
   await send('b', {link: a.code});
-  const c = await send('c', {requestCode: true, best: [0, 0, 800, 0]});
-  const switched = await send('b', {link: c.code, best: a.me.best, done: a.me.done});
+  await play('c', 2, glide);
+  const c = await send('c', {requestCode: true});
+  const switched = await send('b', {link: c.code});
   assert.equal(switched.total, 2);
   assert.equal(switched.me.id, c.me.id);
   assert.deepEqual(switched.me.best, c.me.best);
@@ -193,8 +230,10 @@ test('Счётчики учитывают одного игрока раз в н
 });
 
 test('Статус онлайн истекает через 45 секунд, рекорд переживает удаление вкладок', async () => {
-  const {send, tick} = setup();
-  const a = await send('a', {at: 3, best: [0, 0, 0, 52]});
+  const {send, tick, play} = setup();
+  await play('a', 3, crystal);
+  const a = await send('a', {at: 3});
+  assert.equal(a.me.best[3], 57);
   tick(44_999);
   presence(await send('b'), 2, [0, 0, 0, 1], 2);
   tick(1);
@@ -207,19 +246,24 @@ test('Статус онлайн истекает через 45 секунд, р�
 });
 
 test('Рейтинг учитывает ничьи, пропуски мест, нулевой счёт и независимые игры', async () => {
-  const {send} = setup();
-  await send('a', {best: [200, 4, 0, 23]});
-  await send('b', {best: [200, 5, 0, 5]});
-  const c = await send('c', {best: [100, 30, 0, 5], done: [0, 3, 0, 2]});
+  const {send, play} = setup();
+  for (const [device, taps, vat, ice] of [
+    ['a', 10, fruit1, crystal], ['b', 10, fruit2, pair], ['c', 5, orchard, pair]
+  ]) {
+    await play(device, 0, presses(taps));
+    await play(device, 1, vat);
+    await play(device, 3, ice);
+  }
+  const c = await send('c');
   assert.deepEqual(c.me.ranks, [3, 1, null, 2]);
   const d = await send('d', {board: 0});
   assert.deepEqual(d.me.ranks, [null, null, null, null]);
-  assert.deepEqual(d.rows.map(r => [r.score, r.rank]), [[200, 1], [200, 1], [100, 3], [0, null]]);
+  assert.deepEqual(d.rows.map(r => [r.score, r.rank]), [[10, 1], [10, 1], [5, 3], [0, null]]);
   assert.ok(d.rows[0].id.localeCompare(d.rows[1].id) < 0);
   const other = await send('d', {board: 1});
   assert.equal(other.rows[0].id, c.me.id);
-  assert.equal(other.rows[0].done, 3);
-  assert.equal(other.rows[0].score, 30);
+  assert.equal(other.rows[0].done, 1);
+  assert.equal(other.rows[0].score, 60);
 });
 
 test('Неверные данные не изменяют ни профиль, ни записи хранилища', async () => {
@@ -241,10 +285,10 @@ test('Неверные данные не изменяют ни профиль, �
 });
 
 test('Очистка тестовой группы не влияет на другие группы и основной рейтинг', async () => {
-  const {send} = setup();
+  const {send, play} = setup();
   const qa = {qa: true, group: tab('1')};
   const other = {...qa, group: tab('2')};
-  const main = await send('a', {best: [500, 0, 0, 0]});
+  const main = await play('a', 0, presses(5));
   const testA = await send('a', qa);
   const testB = await send('a', other);
   assert.notEqual(testA.me.id, main.me.id);
@@ -256,10 +300,11 @@ test('Очистка тестовой группы не влияет на дру
 });
 
 test('При исчерпании попыток конфликт возвращает 503 и сохраняет прежний профиль', async () => {
-  const {send, store} = setup();
-  const before = await send('a', {best: [1, 3, 0, 0]});
+  const {send, store, begin, play} = setup();
+  const before = await play('a', 0, presses(1));
+  const finish = await begin('a', 0);
   store.blocked = true;
-  await assert.rejects(send('a', {best: [500, 0, 0, 0], requestCode: true}), {status: 503});
+  await assert.rejects(finish(presses(7)), {status: 503});
   assert.equal(store.conflicts, 12);
   store.blocked = false;
   assert.deepEqual((await send('a')).me, before.me);

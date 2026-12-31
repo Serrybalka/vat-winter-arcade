@@ -537,3 +537,18 @@ dialog.intro{max-width:min(94vw,445px)}
  #dash b{font-size:13px}#rank{max-width:none}
  #progress{gap:2px}
 }
+
+#validation{font:700 12px var(--ui);color:#9fe9d7;text-align:center;margin:0 auto 6px}
+#validation.practice{color:#ffdc81}
+.lamps7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:330px;margin:17px auto 10px}
+.light7{position:relative;min-width:0;aspect-ratio:1;border:1px solid #dceaff66;border-radius:50%;background:radial-gradient(ellipse at 32% 14%,#91c3ef 0,#2572a9 24%,#134179 58%,#07204f 84%);box-shadow:inset 0 2px 6px #ffffff42,0 6px 12px #020f2980;touch-action:manipulation}
+.light7:before{content:'';position:absolute;top:-5%;width:21%;height:9%;background:linear-gradient(90deg,#db8a2c,#fff3bf,#dc8822);border-radius:3px}
+.light7 img{display:block;width:75%;pointer-events:none;filter:drop-shadow(0 1px 5px #fff1bd80)}
+.light7.lit7{background:radial-gradient(ellipse at 35% 20%,#fff5b4,#e78916 34%,#b22c10 77%,#67192d);border-color:#ffe8a3;box-shadow:0 0 24px #ffbf457d;cursor:default}
+.challenge7{text-align:center}.challenge7 .chip{justify-content:center}.challenge7>b,#paper .challenge7 #steps7{color:#ffdf89}
+#paper .history7{font-size:14px;margin-top:13px;border-radius:14px;padding:12px;background:#06143485}
+.history7 summary{cursor:pointer;color:#abddff}.history7 div{display:grid;gap:6px;grid-template-columns:1fr auto;align-items:center;margin-top:10px}
+.history7 small{grid-column:1/3;color:#b8d1ee}
+@media(max-height:550px){.lamps7{max-width:216px;gap:8px}.challenge7 .chip{display:none}#paper .challenge7 p{font-size:13px;margin:6px auto}}
+#validation{position:absolute;z-index:5;pointer-events:none;left:50%;top:6px;transform:translateX(-50%);white-space:nowrap;background:#061937e6;padding:6px 12px;border-radius:20px}
+.verified7{display:block;color:#9ae3cc;margin-top:8px;font-size:13px}

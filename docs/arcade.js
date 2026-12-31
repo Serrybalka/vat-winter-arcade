@@ -583,7 +583,7 @@ function tap(g,restore=null){
     if(px*px+py*py>1.08&&((x-cx)/(K*184))**2+((y-by-34*K)/(K*139))**2>1.03)return;
     const diff=t-last;
     last=t;lean=clip(px,-1,1);skew=clip(py,-1,1);
-    points++;stage=floor(points/100);
+    g.tapInput?.();points++;stage=floor(points/100);
     combo=diff<=.7?combo+1:1;
     pace.push(t);publish();
     audio('press',lean*.57,.91+speed*.16);
@@ -644,10 +644,10 @@ const vatKeys=[0,2,3,1].map((lane,i)=>{
    if(active===1&&state==='play')game.select(lane)
  }
  b.addEventListener('pointerdown',e=>{
-   if(e.button!==0)return;
+   if(!e.isTrusted||e.button!==0)return;
    e.preventDefault();pick()
  });
- b.addEventListener('click',e=>{if(e.detail===0)pick()});
+ b.addEventListener('click',e=>{if(e.isTrusted&&e.detail===0)pick()});
  vatControls.append(b);return b
 });
 vatControls.addEventListener('contextmenu',e=>e.preventDefault());
@@ -766,29 +766,42 @@ function fruit(g,restore=null){
    ['#dfcbff','#ba94ff','#a2baff','#fc9cd7','#70ffff','#442c9f49'],
    ['#fff1c5','#ffc876','#ffdd55','#fd9265','#abfaff','#b4511338']
  ];
- const things=restore?.things||[];
- if(!restore){
-   let deadline=2.56,prev=1;
-   for(let l=1;l<=50;l++){
-     const zone=Math.floor((l-1)/10),count=4+zone,difficulty=(l-1)/49;
-     const gap=.59+.84*(1-difficulty)**1.55,dur=1.29+1.17*(1-difficulty)**1.22;
-     const goldSlot=l===1?3:1+Math.floor(Math.random()*(count-1));
-     const pattern=[[0,3,1,2],[0,2,1,3],[0,1,2,3],[1,2,3,0]][Math.floor(l/3)%4];
-     const flip=Math.random()<.5?1:0;
-     for(let j=0;j<count;j++){
-       let path=(prev+1+Math.floor(Math.random()*3))%4;
-       if(l===1)path=[0,3,1,2][j];
-       else if(l%3===0)path=pattern[j%4]^flip;
-       else if(l%5===0&&j%2)path=prev^3;
-       if(path===prev)path^=1;
-       if(things.length)deadline+=gap+(j?0:.39);
-       const big=j===goldSlot||(l%5===0&&j===0);
-       things.push({lane:path,big,deadline,start:deadline-dur,dur,done:false,ping:false,level:l,slot:j,count});
-       prev=path;
-     }
-   }
- }
- function snapshot(){return {things,t,score,basket,level,lane,streak,progress,misses,finishAt,hasGold,hearts,healed,ended}}
+  function routeRandom(seed){
+    if(seed===undefined)return Math.random;
+    let v=seed>>>0;
+    return ()=>{
+      v^=v<<13;v^=v>>>17;v^=v<<5;
+      return (v>>>0)/4294967296;
+    };
+  }
+  
+  function fruitRoute(seed){
+    const next=routeRandom(seed),things=[];
+    let deadline=2.56,prev=1;
+    for(let l=1;l<=50;l++){
+      const zone=Math.floor((l-1)/10),count=4+zone,difficulty=(l-1)/49;
+      const gap=.59+.84*(1-difficulty)**1.55,dur=1.29+1.17*(1-difficulty)**1.22;
+      const goldSlot=l===1?3:1+Math.floor(next()*(count-1));
+      const pattern=[[0,3,1,2],[0,2,1,3],[0,1,2,3],[1,2,3,0]][Math.floor(l/3)%4];
+      const flip=next()<.5?1:0;
+      for(let j=0;j<count;j++){
+        let path=(prev+1+Math.floor(next()*3))%4;
+        if(l===1)path=[0,3,1,2][j];
+        else if(l%3===0)path=pattern[j%4]^flip;
+        else if(l%5===0&&j%2)path=prev^3;
+        if(path===prev)path^=1;
+        if(things.length)deadline+=gap+(j?0:.39);
+        const big=j===goldSlot||(l%5===0&&j===0);
+        things.push({lane:path,big,deadline,hitAt:Math.round(deadline*1000),start:deadline-dur,dur,done:false,ping:false,level:l,slot:j,count});
+        prev=path;
+      }
+    }
+    return things;
+  }
+ const things=restore?.things||fruitRoute(g.seed);
+ let lastInput=restore?.lastInput??-32;
+ const clock=()=>Math.round(t*1000);
+ function snapshot(){return {things,lastInput,t,score,basket,level,lane,streak,progress,misses,finishAt,hasGold,hearts,healed,ended}}
  if(restore){
     ({t,score,basket,level,lane,streak,progress,misses,finishAt,hasGold,hearts,healed,ended}=restore);
     for(const n of ['side','body','turn','tail'])poses[n].x=lane%2?1:-1;
@@ -796,13 +809,16 @@ function fruit(g,restore=null){
  }
  const zone=()=>Math.floor((level-1)/10);
  function publish(){
+   g.clock?.(clock());
    g.set(score,'Жизни','♥'.repeat(hearts)||'—','Улов',basket);
    const item=hearts?things[progress]:things[progress-1];
    g.level(level,item?item.slot/item.count:1)
  }
  publish();
  function change(i){
-   if(ended||i===lane||finishAt||!(i>=0&&i<4))return;
+   const ms=clock();
+   if(ended||i===lane||finishAt||!(i>=0&&i<4)||!Number.isInteger(i)||ms-lastInput<32)return;
+   lastInput=ms;g.record?.([ms,i]);
    const side=i%2===1?1:-1;
    if((i%2)!==(lane%2)){
       jumpT=0;
@@ -1127,7 +1143,8 @@ function fruit(g,restore=null){
  function draw(dt){
    if(ended)return;
    t+=dt;catchT+=dt;missT+=dt;jumpT+=dt;levT+=dt;comboT+=dt;goldT+=dt;turnT+=dt;
-   while(!finishAt&&progress<things.length&&t>=things[progress].deadline-1e-6)result(things[progress]);
+   const ms=clock();g.clock?.(ms);
+   while(!finishAt&&progress<things.length&&ms>=things[progress].hitAt)result(things[progress]);
    const target=lane%2?1:-1;
    viewport=mix(viewport,target*(reduced?.05:.69),1-exp(-dt*5.25));g.amb((level-1)/49,viewport*.45,0);
    c.save();
@@ -1283,38 +1300,64 @@ function sled(g,restore=null){
   const arch=gate(false),finishArch=gate(true);
   const mw=compact?755:1034,mh=mw*.4;
   const panorama=bake(mw,mh,()=>p.drawImage(mountains,0,0,mw,mh),0,0,compact?1.12:1.3);
-  const waves=restore?.waves||[],jumps=restore?.jumps||[],decor=[];
-  // One safe, reachable lane per row. Keep the next star at most a single turn away.
-  if(!restore){
+  function routeRandom(seed){
+    if(seed===undefined)return Math.random;
+    let v=seed>>>0;
+    return ()=>{
+      v^=v<<13;v^=v>>>17;v^=v<<5;
+      return (v>>>0)/4294967296;
+    };
+  }
+  
+  function trackMs(d){
+    return Math.round(1000*(Math.sqrt(1+.0084*d)-1)/.0042);
+  }
+  
+  function sledRoute(seed){
+    const next=routeRandom(seed),waves=[],jumps=[];
     let prev=0,lastSide=-1,hold=0,d=1.65;
     for(let l=1;l<=50;l++){
       const zone=Math.floor((l-1)/10),count=zone+4;
-      const blueAt=l===1?count-1:1+Math.floor(Math.random()*(count-1));
+      const blueAt=l===1?count-1:1+Math.floor(next()*(count-1));
       for(let j=0;j<count;j++){
         const n=waves.length;
         let dir=prev;
         if(n===0)dir=0;
-        else if(n===1||hold>=1||l%3===0||Math.random()<.54+.008*l){
-          dir=prev===0?(l%3===0?-lastSide:Math.random()<.5?1:-1):0;hold=0;
+        else if(n===1||hold>=1||l%3===0||next()<.54+.008*l){
+          dir=prev===0?(l%3===0?-lastSide:next()<.5?1:-1):0;hold=0;
         }else hold++;
-        // Start gently, then mix single barriers with narrowing slalom gates.
         const danger=[];
         if(n>=2){
-          const tight=(l%5===0&&j%2===0)||(l>=6&&Math.random()<.12+.011*l);
+          const tight=(l%5===0&&j%2===0)||(l>=6&&next()<.12+.011*l);
           if(tight)danger.push(...[-1,0,1].filter(k=>k!==dir));
-          else danger.push(dir?0:prev||lastSide)
+          else danger.push(dir?0:prev||lastSide);
         }
         const blue=j===blueAt||(l%5===0&&j===0);
-        const q={d,dir,danger,blue,passed:false,won:false,index:n,level:l,slot:j,count};
-        waves.push(q);
+        waves.push({d,dir,danger,blue,hitAt:trackMs(d),passed:false,won:false,index:n,level:l,slot:j,count});
         if((j===1||zone>=2&&j===count-2)&&l%3!==1)jumps.push(d+.12);
         prev=dir;if(dir)lastSide=dir;
         d+=1.17+(j===count-1?.34:0);
       }
     }
+    return {waves,jumps};
   }
+  
+  // Compute from the last input, not a sampled display frame.
+  function steering(anchor,target,ms){
+    const dt=(ms-anchor.ms)/1000,k=23,e=Math.exp(-k*dt);
+    const delta=anchor.x-target,tail=anchor.v+k*delta;
+    return {ms,x:target+(delta+tail*dt)*e,v:(anchor.v-k*tail*dt)*e};
+  }
+  function collisionX(anchor,target,ms){
+    return Math.round(steering(anchor,target,ms).x*1e8)/1e8;
+  }
+  function protectionEnds(ms,finishMs){
+    return ms+Math.round(1140-240*ms/finishMs);
+  }
+  const {waves,jumps}=restore||sledRoute(g.seed),decor=[];
   const end=waves[waves.length-1].d+.56,accel=.0021;
   const total=(Math.sqrt(1+4*accel*end)-1)/(2*accel);
+  const finishMs=trackMs(end),clock=()=>Math.round(t*1000);
   const distance=t=>t+accel*t*t;
   const skies=['#16369700','#02e0ad35','#774acf44','#ff754844','#3b3ec451'];
   const railPaint=['#df4156ae','#078f9bd9','#833ed7c7','#ea710dd1','#2359c6d9'];
@@ -1347,18 +1390,25 @@ function sled(g,restore=null){
   let t=0,best=0,hearts=3,a=0,b=0,shield=0,flash=0,ended=false,gesture=null;
   let vel=0,follow=0,turn=0,land=0,combo=0,flare=0,shineTime=0,air=0,curl=0;
   let dust=[],rings=[],history=[{d:-1,x:0}],stars=0,progress=0,level=1,healed=false,festival=-10;
-  function snapshot(){return {waves,jumps,t,best,hearts,a,b,shield,vel,follow,turn,combo,air,curl,history,stars,progress,level,healed,festival,ended}}
+  let anchor=restore?.anchor||{ms:0,x:0,v:0};
+  let lastInput=restore?.lastInput??-32,safeUntil=restore?.safeUntil??0;
+  function snapshot(){return {waves,jumps,anchor,lastInput,safeUntil,t,best,hearts,a,b,shield,vel,follow,turn,combo,air,curl,history,stars,progress,level,healed,festival,ended}}
   if(restore)({t,best,hearts,a,b,shield,vel,follow,turn,combo,air,curl,history,stars,progress,level,healed,festival,ended}=restore);
   function publish(){
+    g.clock?.(clock());
     g.set(best,'Жизни','♥'.repeat(hearts)||'—','Звёзды',stars);
     const q=waves[progress];
-    g.level(level,q?q.slot/q.count:t>=total?1:.975);
+    g.level(level,q?q.slot/q.count:clock()>=finishMs?1:.975);
   }
   publish();
   function step(k){
-    if(ended||!hearts)return;
+    const ms=clock();
+    if(ended||!hearts||ms-lastInput<32)return;
     const next=clamp(b+k,-1,1);
-    if(next!==b){b=next;g.audio('steer',k*.72,.73+.27*t/total)}
+    if(next!==b){
+      anchor=steering(anchor,b,ms);lastInput=ms;
+      g.record?.([ms,k]);b=next;g.audio('steer',k*.72,.73+.27*t/total)
+    }
   }
   function burst(px,py,n,power,snow){
     for(let i=0;i<n;i++){
@@ -1370,10 +1420,9 @@ function sled(g,restore=null){
     if(ended)return;
     eco=g.eco||0;light=eco===2;
     const old=distance(t);
-    t=min(total,t+dt);shield=max(0,shield-dt);flash=max(0,flash-dt);land=max(0,land-dt);flare=max(0,flare-dt);shineTime=max(0,shineTime-dt);
-    // Closed form for a critically damped steering spring, independent of frame rate.
-    const delta=a-b, k=23,e=exp(-k*dt),tail=vel+k*delta;
-    a=b+(delta+tail*dt)*e;vel=(vel-k*tail*dt)*e;
+    t=min(total,t+dt);const ms=clock();g.clock?.(ms);
+    shield=max(0,(safeUntil-ms)/1000);flash=max(0,flash-dt);land=max(0,land-dt);flare=max(0,flare-dt);shineTime=max(0,shineTime-dt);
+    const pose=steering(anchor,b,ms);a=pose.x;vel=pose.v;
     follow+=(a-follow)*(1-exp(-8*dt));turn+=(clamp(vel/8,-1,1)-turn)*(1-exp(-15*dt));
     const dist=distance(t), speed=t/total, cx=pathX(dist),cy=pathY(dist),dx=slopeX(dist),dy=slopeY(dist);
     const bend=-.553*sin(.64*dist+1)-.44*sin(.92*dist-.4);
@@ -1398,10 +1447,10 @@ function sled(g,restore=null){
     const px=X+(a-offset)*L,py=Y-48*air+4*impact+1.6*sin(dist*14);
     if(landed)burst(px,Y,28,1.2,true);
     g.amb(speed,clamp(a*.49+bend*.29,-1,1),air);
-    while(progress<waves.length&&waves[progress].d<=dist+1e-7){
-      const q=waves[progress];
+    while(progress<waves.length&&waves[progress].hitAt<=ms){
+      const q=waves[progress],crossing=collisionX(anchor,b,q.hitAt);
       q.passed=true;
-      if(abs(a-q.dir)<.57){
+      if(abs(crossing-q.dir)<.57){
         q.won=true;stars++;combo++;
         const value=q.blue?15:5,extra=combo%5===0?5:0;
         best+=value+extra;healed=combo%10===0&&hearts<3;
@@ -1412,8 +1461,9 @@ function sled(g,restore=null){
         if(extra){flare=1.04;g.audio('combo',a*.43,.87);burst(px,py-89,17,1.24,false)}
       }else{
         combo=0;flare=0;
-        if(!shield&&q.danger.some(d=>abs(a-d)<.46)){
-          hearts--;shield=1.14-.24*speed;flash=.4;g.audio('crash',a*.83,1);
+        if(q.hitAt>=safeUntil&&q.danger.some(d=>abs(crossing-d)<.46)){
+          hearts--;safeUntil=protectionEnds(q.hitAt,finishMs);
+          shield=max(0,(safeUntil-ms)/1000);flash=.4;g.audio('crash',a*.83,1);
           burst(px,py-40,25,1.18,true);g.float(px,py-126*scale,'−1 ♥','#ff5672');
           if(!hearts){
             ended=true;publish();g.finish('Жизни закончились. Собрано звёзд — '+stars+'.');break
@@ -1425,9 +1475,9 @@ function sled(g,restore=null){
         if(level%10===0)festival=t;
         if(level<50)level++
       }
-      if(progress<waves.length||t<total)publish()
+      if(progress<waves.length||ms<finishMs)publish()
     }
-    if(t>=total&&!ended){
+    if(ms>=finishMs&&!ended){
       ended=true;best+=25;publish();g.audio('win',0,1);
       g.finish('Пройдены все 50 уровней! Звёзд собрано — '+stars+' из '+waves.length+'. За финиш +25 очков.')
     }
@@ -1745,22 +1795,43 @@ function blocks(g,restore=null){
   ];
   const alphabet='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const shapes=['00', '0010', '0001', '001020', '000102', '001001', '001011', '100111', '000111', '00100111', '00102011', '00102030', '00010203', '00010212', '00102021', '00101121', '00102001', '10011112', '10011121', '00011102', '10011102', '00011112', '10200111', '10110212', '00011121', '00100102', '00101112', '20011121', '1001110212', '0010011121', '0010011102', '0010201121', '0010011112', '1020011121', '0001110212', '0010200111', '1001112112', '0001020304', '0010203040'];
+  // Four equivalent versions of each puzzle keep the tutorial stable and the
+  // later boards varied, with the same solution length and scoring.
+  function reflection(seed,level){
+    if(!seed||level===1)return 0;
+    let v=(seed ^ Math.imul(level,0x9e3779b9))>>>0;
+    v=Math.imul(v^(v>>>16),0x7feb352d);
+    return Math.imul(v^(v>>>15),0x846ca68b)>>>30
+  }
+  let flip=0,lastMove=0;
+  const ms=()=>floor(time*1000+1e-6);
   let board,tray,level=1,target=1,totalStars=0,turn=0,rng=193,route=[],started=-1,chain=0,flashes=[];
   const piece=(ix,id)=>{
     const pts=shapes[ix].match(/../g).map(s=>[+s[0],+s[1]]);
-    return {pts,id,w:1+Math.max(...pts.map(v=>v[0])),h:1+Math.max(...pts.map(v=>v[1]))};
+    const w=1+Math.max(...pts.map(v=>v[0])),h=1+Math.max(...pts.map(v=>v[1]));
+    if(flip)for(let pt of pts){if(flip&1)pt[0]=w-1-pt[0];if(flip&2)pt[1]=h-1-pt[1]}
+    return {pts,id,w,h};
   };
   function snapshot(){
-    return {level,target,totalStars,turn,rng,started,chain,flashes,
+    return {level,target,totalStars,turn,rng,started,chain,flashes,lastMove,
       board,tray,time,score,lines,stars,ended,closing,sel,idle,dealt,keyboard,ghost:keyboard?ghost:null,echoes,flying,debris,waves,scheduled,lift}
   }
   function loadRoute(){
     const [grid,solution]=layouts[level-1].split('/');
     route=solution.match(/.../g).map(a=>({ix:alphabet.indexOf(a[0]),x:+a[1],y:+a[2]}));
-    return grid
+    flip=reflection(g.seed,level);
+    if(!flip)return grid;
+    for(const slot of route){
+      const shape=piece(slot.ix,0);
+      if(flip&1)slot.x=N-shape.w-slot.x;
+      if(flip&2)slot.y=N-shape.h-slot.y;
+    }
+    const rows=grid.match(/.{7}/g);
+    if(flip&2)rows.reverse();
+    return rows.map(row=>flip&1?[...row].reverse().join(''):row).join('')
   }
   if(restore){
-    ({level,target,totalStars,turn,rng,started,chain,flashes,
+    ({level,target,totalStars,turn,rng,started,chain,flashes,lastMove=0,
       board,tray,time,score,lines,stars,ended,closing,sel,idle,dealt,keyboard,ghost,echoes,flying,debris,waves,scheduled,lift}=restore);
     loadRoute()
   }
@@ -1850,12 +1921,13 @@ function blocks(g,restore=null){
     target=board.flat().filter(v=>v?.star).length;
     started=level>1?time:-1;idle=time;lift=dealt=started;
     closing=stars=turn=sel=chain=error=0;errSlot=-1;drag=ghost=null;keyboard=false;
-    rng=(level*23741+193)>>>0;
+    rng=((level*23741+193)^(g.seed||0))>>>0;
     echoes=[];flying=[];debris=[];waves=[];flashes=[];scheduled=[];
     trigger++;deal();
     if(level>1)effect('deal',3.5,.75,.11)
   }
   function sync(){
+    g.clock?.(ms());
     g.set(score,'Линии',String(lines),'Звёзды',stars+' / '+target);
     g.level(level,stars/target)
   }
@@ -1863,6 +1935,10 @@ function blocks(g,restore=null){
   function place(x,y){
     const p=tray[sel];
     if(!p||!valid(p,x,y))return false;
+    const when=ms();
+    if(g.record&&when-lastMove<120)return false;
+    lastMove=when;
+    g.record?.([when,sel,x,y]);
     const {rows,cols}=clearable(p,x,y),n=rows.length+cols.length;
     for(const [a,b] of p.pts)board[y+b][x+a]={id:p.id,star:false,t:time};
     let found=0;
@@ -2446,7 +2522,7 @@ function blocks(g,restore=null){
   }
   function draw(dt){
     if(ended)return;
-    time+=dt;
+    time+=dt;g.clock?.(ms());
     for(let s of scheduled)if(time>=s.at)audio(s.name,project(s.x,3.5)[0],s.power);
     scheduled=scheduled.filter(s=>time<s.at);
     g.amb?.(closing?.82:drag?.held?.65:debris.length?.84:.25,drag?clamp((drag.x-W*.5)/(W*.5),-1,1):0,clamp(flying.length*.44));
@@ -2469,6 +2545,7 @@ function blocks(g,restore=null){
         level++;enter();sync();return;
       }
       ended=true;
+      g.clock?.(ms());
       g.finish((stars===target?'Пройдены все 50 уровней!':'Ходов больше нет. Уровень '+level+' из 50.')+' Всего звёзд — '+totalStars+', линий — '+lines+'.')
     }
   }
@@ -2922,9 +2999,9 @@ const config=[
  {title:'Кнопка салюта',color:'red',factory:tap,
    blurb:'Жми на кнопку быстрее<br>и запускай фейерверки!',
    genre:'Кликер · Без лимита',desc:'Зажги небо над зимним городом! За каждое нажатие получишь очко. Каждая сотня открывает новое звание, а миллион — титул «Легенда миллиона».',
-   play:'Жми на звезду мышью, пальцами или пробелом. Чем выше темп, тем ярче огни вокруг кнопки. Удержание не считается.',
+   play:'Нажимай мышью, пальцами или пробелом. Удержание не считается. Если появятся огоньки, зажги их по порядку.',
    extra:'После выхода счёт начнётся с нуля. В рейтинге останется лучшая попытка. Можно играть и после миллиона.',
-   hint:'Жми на звезду или на пробел. Один клик — одно очко.',
+   hint:'Жми на звезду или пробел. Рекорд обновляется после проверки серии.',
    hintMobile:'Можешь нажимать на звезду двумя пальцами по очереди.',
    ranks:['Искорка','Огонёк','Мастер хлопушек','Пиротехник','Легенда салюта'],goals:[20,100,1000,10000]},
  {title:'Ват и мандарины',color:'orange',factory:fruit,
@@ -2982,58 +3059,65 @@ const group6=testing6?randKey(12):null;
 if(testing6){document.querySelector('.brand').lastChild.textContent='Тестовый режим'}
 const zeros=()=>[0,0,0,0],backup=()=>{try{return JSON.parse((testing6?sessionStorage:localStorage).getItem(key6))||{}}catch{return {}}};
 let data6=testing6?{}:backup(),token=/^[a-f0-9]{64}$/.test(data6.token)?data6.token:randKey(32),who=data6.who||{id:'',name:'Игрок',avatar:0,ranks:zeros()},earned=data6.done||zeros();
-let currentLevel=1,portion=0,passed=0,seq=0,applied=0,network=null,metrics={},activeBoard=0,networkTime=0,retry,waiting,queue=Promise.resolve();
-const maxed=(a,b)=>a.map((v,i)=>Math.max(v,b?.[i]||0));
+let currentLevel=1,portion=0,passed=0,seq=0,applied=0,network=null,metrics={},activeBoard=0,networkTime=0,retry,queue=Promise.resolve();
 function keep(){
  try{
-   const saved=backup();
-   if(!testing6&&saved.token===token&&saved.who?.id===who.id){
-     rec=maxed(rec,saved.best);earned=maxed(earned,saved.done)
-   }
-   (testing6?sessionStorage:localStorage).setItem(key6,JSON.stringify({token,who,best:rec,done:earned,sound}));
+   if(!testing6)localStorage.setItem(key6,JSON.stringify({token,who,best:rec,done:earned,sound,version:7}))
  }catch{persistent=false}
 }
-rec=data6.best||zeros();sound=data6.sound!==false;keep();
+if(data6.version===7){
+ rec=data6.best||zeros();earned=data6.done||zeros()
+}else{earned=zeros();who.ranks=zeros()}
+sound=data6.sound!==false;keep();
 function statusPacket(opts={}){
- return {...(testing6?{qa:true,group:group6}:{}),tab:tabKey,token,owner:who.id,seq:++seq,at:document.hidden?-2:state==='play'?active:-1,best:rec.slice(),done:earned.slice(),...(modal==='scores'?{board:activeBoard}:{}),...opts}
+ return {...(testing6?{qa:true,group:group6}:{}),tab:tabKey,token,owner:who.id,seq:++seq,at:document.hidden?-2:state==='play'&&!audit?.practice&&!audit?.failed?active:-1,...(modal==='scores'?{board:activeBoard}:{}),...opts}
 }
-function connect(opts={}){
+function connect(opts={},accept){
  const run=async()=>{
-   const q=statusPacket(opts);
+   const input=typeof opts==='function'?opts():opts;
+   if(!input)return null;
+   const q=statusPacket(input);
    let res,packet;
    try{
-     res=await fetch(api,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain'},body:JSON.stringify(q),signal:AbortSignal.timeout(14000)});
-     packet=await res.json();
-     if(!res.ok)throw Object.assign(Error(packet.error),{status:res.status});
+     for(let round=0;round<2;round++){
+       try{
+         res=await fetch(api,{method:'POST',credentials:'omit',cache:'no-store',keepalive:!!q.run,referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain'},body:JSON.stringify(q),signal:AbortSignal.timeout(11500)});
+         packet=await res.json();
+         if(!res.ok)throw Object.assign(Error(packet.error||'Нет ответа от сервера'),{status:res.status});
+         break
+       }catch(e){
+         if(round||!q.run||(e.status&&e.status<500))throw e;
+         await new Promise(ok=>setTimeout(ok,420))
+       }
+     }
      if(!packet.me)throw Error('Нет данных');
    }catch(e){
      if(!e.status||e.status>=500){
        if(q.seq>=applied){network=false;showOnline()}
-       throw Error('Нет связи. Рекорды сохранены на устройстве. Проверь подключение.')
+       throw Error('Нет связи с сервером проверки. Попробуй ещё раз.')
      }
      throw e
    }
    if(q.seq>applied){
      applied=q.seq;
-     const m=packet.me,changed=who.id&&who.id!==m.id;
-     rec=changed?m.best:maxed(rec,m.best);earned=changed?m.done:maxed(earned,m.done);
-     who={id:m.id,name:m.name,avatar:m.avatar,ranks:m.ranks};
+     const m=packet.me;
+     rec=m.best.slice();earned=m.done.slice();
+     who={id:m.id,name:m.name,avatar:m.avatar,ranks:m.ranks,history:m.history};
      network=true;metrics=packet;networkTime=Date.now();keep();showOnline();
      if(modal==='scores'&&q.board===activeBoard&&packet.rows)fillRows(packet.rows);
    }
+   if(accept)accept(packet);
    return packet
  };
  const next=queue.then(run);queue=next.catch(()=>{});return next
 }
-function ping(){clearTimeout(retry);clearTimeout(waiting);waiting=0;if(!document.hidden)connect().catch(()=>{})}
+function ping(){clearTimeout(retry);if(!document.hidden&&!audit?.practice)connect().catch(()=>{})}
 function soon(ms=140){
  clearTimeout(retry);retry=setTimeout(ping,ms)
 }
-function notifyBest(){
- if(!waiting)waiting=setTimeout(()=>{waiting=0;ping()},3500)
-}
+
 function leave(e){
- clearTimeout(retry);clearTimeout(waiting);waiting=0;keep();
+ clearTimeout(retry);keep();
  try{
    const q=statusPacket({at:-2,board:undefined,...(testing6&&e?.type==="pagehide"?{clear:true}:{})});
    if(!navigator.sendBeacon(api,JSON.stringify(q)))fetch(api,{method:'POST',body:JSON.stringify(q),keepalive:true,credentials:'omit'}).catch(()=>{})
@@ -3044,18 +3128,16 @@ window.addEventListener('online',()=>soon());
 window.addEventListener('pagehide',leave);
 window.addEventListener('pageshow',e=>{if(e.persisted)soon()});
 window.addEventListener('storage',e=>{
- if(e.key!==key6)return;
- const s=backup();if(s.token===token&&s.who?.id===who.id){
-   rec=maxed(rec,s.best);earned=maxed(earned,s.done);
-   if(who.name!==s.who.name||who.avatar!==s.who.avatar)who=s.who;
-   showOnline()
- }else if(s.token===token&&s.who?.id&&who.id!==s.who.id)soon()
+ if(e.key!==key6||testing6)return;
+ const s=backup();
+ // A second tab may have linked another device. Re-read from the server only.
+ if(s.token===token&&s.who?.id!==who.id&&!document.hidden)soon()
 });
 setInterval(()=>{if(!document.hidden&&Date.now()-networkTime>9000)ping()},12000);
 function showOnline(){
  document.body.classList.toggle('disconnected',network!==true);
  const info=network===true,unk=network===null?'…':'—';
- $('#presence').innerHTML=info?'<b>В сети '+metrics.online+'</b><i></i>Играют '+metrics.playing:network===null?'Подключаемся…':'Нет связи · играем локально';
+ $('#presence').innerHTML=info?'<b>В сети '+metrics.online+'</b><i></i>Играют '+metrics.playing:network===null?'Подключаемся…':'Нет связи · доступна тренировка';
  $('#presence').classList.toggle('down',!info);
  $('#member').innerHTML=toy(who.avatar)+'<span></span>';$('#member > span:last-child').textContent=who.name;
  $('#member').title='Мой профиль · '+who.name;
@@ -3109,14 +3191,14 @@ function prizeSheet(i,page){
  describe(Math.max(from+1,Math.min(from+50,completed+1)));
  if(!i){$('#prev6').onclick=()=>prizeSheet(i,first-1);$('#next6').onclick=()=>prizeSheet(i,first+1)}
 }
-const connectionNote=()=>!persistent?'Браузер блокирует сохранение профиля. Подключи другое устройство до выхода.':network?'Профиль синхронизирован':network===null?'Подключаемся…':'Нет связи. Очки хранятся на устройстве.';
+const connectionNote=()=>!persistent?'Браузер блокирует сохранение профиля. Подключи другое устройство до выхода.':network?'Профиль синхронизирован':network===null?'Подключаемся…':'Нет связи с сервером рекордов.';
 function profile6(){
  let avatar=who.avatar;
  display('profile',quit+'<h2 id="modalHeading">Мой профиль</h2><div class="identity"><button id="myFace" aria-label="Выбрать аватар">'+toy(avatar)+'</button><div><b id="myName"></b><span id="syncNote"></span></div><button id="edit6" class="link6">Изменить</button></div>'+
  '<form id="editForm" hidden><label for="nick">Ник в общем рейтинге</label><input id="nick" autocomplete="off" maxlength="20" minlength="2" required><div class="faces">'+names.map((n,j)=>'<button type="button" aria-label="'+n+'" aria-pressed="'+(j===avatar)+'">'+toy(j)+'</button>').join('')+'</div><button type="submit" class="simple">Сохранить</button><small id="saveReply" role="status"></small></form>'+
  '<div class="profileSum"><b>Мои рекорды</b><span class="gold6">★ '+fmt(earned.reduce((s,n)=>s+stars6(n),0))+' &nbsp; · &nbsp; '+count()+' игрушек</span></div>'+
  config.map((a,i)=>'<button class="item medalItem '+a.color+'" data-route="'+i+'"><span class="poster"></span><span><b>'+a.title+'</b><small>'+(i?'Уровни '+earned[i]+' / 50':tapRank(rec[i]))+(network&&who.ranks[i]?' · №'+who.ranks[i]:'')+'</small></span><strong>'+fmt(rec[i])+'</strong>'+icon('arrow')+'</button>').join('')+
- '<p class="note">Выбери игру выше, чтобы посмотреть награды за каждый этап.</p><button class="linkBox" id="pairing">Подключить другое устройство '+icon('arrow')+'</button>');
+ historyBlock()+'<p class="note">Выбери игру выше, чтобы посмотреть награды за каждый этап.</p><button class="linkBox" id="pairing">Подключить другое устройство '+icon('arrow')+'</button>');
  $('#myName').textContent=who.name;$('#syncNote').textContent=connectionNote();$('#nick').value=who.name;
  $('#edit6').onclick=$('#myFace').onclick=()=>{
     $('#editForm').hidden=!$('#editForm').hidden;
@@ -3166,9 +3248,10 @@ function fillRows(rows){
  box.replaceChildren(fragment);box.scrollTop=pos
 }
 function ranking(i=0){
+ if(state==='saving'||state==='check')return;
  if(state==='play')pause();
  activeBoard=i;
- display('scores',quit+'<h2 id="modalHeading">Общий рейтинг</h2><div class="switch6">'+config.map((a,j)=>'<button aria-pressed="'+(i===j)+'" class="'+a.color+'" data-b="'+j+'"><span class="poster"></span>'+['Кнопка','Ват','Сани','Мозаика'][j]+'</button>').join('')+'</div><div class="rowLabel"><b>'+config[i].title+'</b><span id="boardSize"></span></div><button id="myRow" aria-label="Перейти к моей строке">Загрузка рейтинга…</button><div id="boardRows"></div>'+(state==='pause'?'<button class="simple back6" data-act="continue">Продолжить игру</button>':'<button class="linkBox" id="profile6">Профиль и личные рекорды '+icon('arrow')+'</button>'));
+ display('scores',quit+'<h2 id="modalHeading">Общий рейтинг</h2><small class="verified7">Только проверенные результаты</small><div class="switch6">'+config.map((a,j)=>'<button aria-pressed="'+(i===j)+'" class="'+a.color+'" data-b="'+j+'"><span class="poster"></span>'+['Кнопка','Ват','Сани','Мозаика'][j]+'</button>').join('')+'</div><div class="rowLabel"><b>'+config[i].title+'</b><span id="boardSize"></span></div><button id="myRow" aria-label="Перейти к моей строке">Загрузка рейтинга…</button><div id="boardRows"></div>'+(state==='pause'?'<button class="simple back6" data-act="continue">Продолжить игру</button>':'<button class="linkBox" id="profile6">Профиль и личные рекорды '+icon('arrow')+'</button>'));
  $$('.switch6 button').forEach((el,j)=>el.onclick=()=>ranking(j));
  $('#myRow').onclick=()=>$('.mine')?.scrollIntoView({block:'nearest'});
  if($('#profile6'))$('#profile6').onclick=profile6;
@@ -4910,9 +4993,10 @@ function display(kind,html,wide=false){
  if(first){first.focus({preventScroll:true});panel.scrollTop=0}
 }
 const quit='<button class="x round glass" aria-label="Закрыть" data-act="close">'+icon('close')+'</button>';
-function hide(){modal='';if(panel.open)panel.close();if(state==='lobby')previews.reopen()}
+function hide(){startEpoch++;modal='';if(panel.open)panel.close();if(state==='lobby')previews.reopen()}
 function closePanel(){
- if(state==='pause')resume();
+ if(state==='check')toLobby();
+ else if(state==='pause')resume();
  else if(state==='over')toLobby();
  else if(modal==='info'&&returnMenu){returnMenu==='scores'?records():collect()}
  else hide()
@@ -4928,7 +5012,7 @@ const warm6=[['fairphone','rockets','obj'],...suites6.slice(1)];
 const decoded6=new Set(), broken6=new Set();
 const ready6=(i,demo=false)=>(demo?warm6:suites6)[i].every(id=>decoded6.has(id));
 function dealStart(){
- const start=$('#start');if(!start||modal!=='info')return;
+ const start=$('#start');if(!start||changing||modal!=='info')return;
  const ids=suites6[modeIndex],waiting=ids.filter(id=>!decoded6.has(id));
  const retry=waiting.some(id=>broken6.has(id));
  start.disabled=!!waiting.length&&!retry;
@@ -4997,10 +5081,10 @@ function reportLevel(level,ratio){
  const done=level-1+(portion>=1?1:0),fresh=done>earned[i];
  if(done>passed){
    passed=done;
-   if(fresh){earned[i]=done;keep();notifyBest()}
+   if(fresh&&!audit?.practice&&!audit?.failed&&audit)audit.reward=done
    const prize=stars6(done)-stars6(done-1);
    const item=$('#toast');
-   item.innerHTML=stamp(i,done)+'<span>'+(i?'Уровень '+done+' пройден':tapRank(score))+'<small>'+(fresh?'В альбом +'+prize+' ★':i?title6(i,done):fmt(score)+' нажатий')+'</small></span>';
+   item.innerHTML=stamp(i,done)+'<span>'+(i?'Уровень '+done+' пройден':tapRank(score))+'<small>'+(fresh&&!audit?.practice&&!audit?.failed?'Награда +'+prize+' ★':i?title6(i,done):fmt(score)+' нажатий')+'</small></span>';
    clearTimeout(toastTimer);item.classList.remove('pop');void item.offsetWidth;item.classList.add('pop');
    toastTimer=setTimeout(()=>item.classList.remove('pop'),1450);
    gameAudio(done%10===0?'win':done%5===0?'combo':'level',0,done%5?.7:1);
@@ -5017,9 +5101,9 @@ function reportLevel(level,ratio){
 let progressKey='';
 function update(value,la,va,lb,vb){
  score=value;high=Math.max(value,high);
- if(value>rec[active]){rec[active]=value;keep();notifyBest()}
+
  const hit=tier(active,high);
- if(hit>rank){rank=hit;pop(hit)}
+ if(hit>rank){rank=hit;if(!audit?.practice&&!audit?.failed)pop(hit)}
  for(const [id,v] of Object.entries({score:fmt(value),best:fmt(rec[active]),la,va,lb,vb})){
    const el=$('#'+id);if(el.textContent!==String(v))el.textContent=String(v)
  }
@@ -5039,6 +5123,142 @@ function paint(dt){
    c.restore()
  }
 }
+// Inputs are collected during the round, never trusted as a score. A single queue
+// holds the request chain so two delayed responses cannot apply the same move.
+let audit=null,startEpoch=0,changing=false;
+let seenInput=0,kindInput=0;
+function markInput(e,kind){
+  const now=performance.now();
+  seenInput=e.timeStamp>0&&e.timeStamp<=now?e.timeStamp:now;
+  kindInput=kind
+}
+function rememberTap(){
+  const t=audit;
+  if(!t||t.practice||t.failed||t.closing||t.ticket.game!==0||state!=='play')return;
+  const ms=Math.max(t.ms,Math.floor(seenInput-t.origin),0);
+  t.ms=ms;t.events.push([ms,kindInput])
+}
+function capture(t){
+  if(t.ticket?.game===0&&state==='play')t.ms=Math.max(t.ms,Math.floor(performance.now()-t.origin));
+  return {until:t.ms,events:t.events.splice(0)}
+}
+function auditNote(text,bad=false){
+  const n=$('#validation');
+  n.textContent=text;n.hidden=!text;n.classList.toggle('practice',bad)
+}
+function verificationError(t,error){
+  t.failed=true;t.events=[];
+  if(audit!==t)return;
+  auditNote(error?.status?'Проверка прервана · без рейтинга':'Нет связи · без рейтинга',true);
+  if(state==='check'){
+    display('offline',quit+'<h2 id="modalHeading">Проверка прервана</h2><p>В рейтинге осталась последняя подтверждённая серия. Начни новую попытку, когда соединение восстановится.</p><button class="simple back6" data-act="home">К играм</button>')
+  }
+}
+function checkpoint(t,op,choice){
+  if(!t||t.practice||t.failed||t.closing)return Promise.resolve();
+  if(op==='finish')t.closing=true;
+  const segment=(op==='play'||op==='finish'||op==='pause')?capture(t):op==='answer'?{choice}:{};
+  const at=(op==='finish'||op==='pause')?-1:t.ticket.game;
+  const batch=t.phase;t.pending++;
+  return connect(()=>{
+    if(t.failed||t.ticket.closed||t.phase!==batch&&op!=='finish')return null;
+    const k=t.ticket;
+    if(k.challenge&&op!=='answer'&&op!=='finish')return null;
+    const body=op==='finish'&&(k.paused||k.challenge)?{until:k.ms,events:[]}:segment;
+    return {at:document.hidden?-2:at,run:{op,id:k.id,stamp:k.stamp,turn:k.turn+1,...body}}
+  },reply=>{
+    const verified=reply.run;
+    if(!verified)throw Error('Обнови страницу для проверки результата.');
+    t.ticket=verified;
+    if(audit!==t||t.closing)return;
+    if(verified.challenge){t.phase++;showChallenge(t);return}
+    if(op==='answer'){
+      if(verified.closed){
+        state='check';display('ended',quit+'<h2 id="modalHeading">Попытка завершена</h2><p>Не удалось подтвердить серию. Предыдущий проверенный рекорд сохранился.</p><button class="simple back6" data-act="home">К играм</button>');
+        return
+      }
+      t.ms=verified.ms;t.origin=performance.now()-t.ms;t.events=[];
+      score=high=verified.score;rank=tier(0,score);passed=verified.done;
+      run.initialScore=verified.score;game=config[0].factory(run);
+      paint(0);resumeLocal();
+    }
+  }).catch(e=>{verificationError(t,e)}).finally(()=>{t.pending--})
+}
+function tickVerification(){
+  const t=audit;
+  if(!t||t.failed||t.closing||t.practice||state!=='play'||t.pending)return;
+  const elapsed=performance.now()-t.sent;
+  if(t.events.length>=80||elapsed>3500&&(t.events.length||t.ticket.game===1||t.ticket.game===2)||elapsed>15500){
+    t.sent=performance.now();checkpoint(t,'play')
+  }
+}
+function showChallenge(t){
+  const challenge=t.ticket.challenge;
+  t.events=[];t.ms=t.ticket.ms;pointer=null;state='check';gameQuiet();
+  clearTimeout(toastTimer);$('#toast').className='';
+  const msg=challenge.retry?'Попробуй ещё раз. Огоньки поменялись местами.':
+    challenge.reset?'Ритм похож на автоматический. Последняя серия не засчитана.':'Подтверди серию, чтобы сохранить очки и продолжить.';
+  const digits=challenge.pictures.map((p,i)=>'<button type="button" aria-label="Огонёк '+(i+1)+'" class="light7"><img draggable="false" alt="" src="data:image/svg+xml;base64,'+p+'"></button>').join('');
+  display('challenge',quit+'<div class="challenge7"><div class="chip">'+icon('cup')+' Проверка серии</div><h2 id="modalHeading">Зажги три огонька</h2><p>'+msg+'</p><b>Нажми по порядку &nbsp; 1 → 2 → 3</b><div class="lamps7">'+digits+'</div><p id="steps7" role="status">Выбрано 0 из 3</p><button data-act="home" class="simple">Завершить попытку</button></div>');
+  const picked=[];
+  $$('.light7').forEach((el,i)=>el.onclick=e=>{
+    if(!e.isTrusted||picked.includes(i)||picked.length===3)return;
+    picked.push(i);el.classList.add('lit7');el.disabled=true;sfx('ui');
+    $('#steps7').textContent='Выбрано '+picked.length+' из 3';
+    if(picked.length===3){$('#steps7').textContent='Проверяем…';checkpoint(t,'answer',picked)}
+  });
+  soon()
+}
+async function requestRound(i,practice=false){
+  if(!ready6(i)){prioritize6(i,true);return}
+  if(changing)return;
+  const epoch=++startEpoch,btn=$('#start')||$('[data-act=again]');
+  if(!btn)return;
+  changing=true;btn.disabled=true;btn.textContent='Готовим игру…';
+  enableAudio();
+  let ticket;
+  try{
+    if(!practice){
+      const packet=await connect({at:i,run:{op:'open',game:i}});
+      ticket=packet.run;
+      if(!ticket||ticket.game!==i)throw Error('Сервис пока обновляется.')
+    }
+    if(!btn.isConnected||!panel.open||epoch!==startEpoch){soon();return}
+  }catch(e){
+    if(btn.isConnected&&panel.open&&epoch===startEpoch){
+      btn.disabled=false;btn.textContent='Повторить подключение';
+      if(!$('#training7')){
+        const box=document.createElement('div');box.id='training7';
+        box.innerHTML='<p class="note">Нет связи с сервером проверки. В тренировке результаты не сохраняются.</p><button class="link6">Играть без рейтинга</button>';
+        box.querySelector('button').onclick=()=>requestRound(i,true);
+        btn.parentNode.after(box)
+      }
+    }
+    return
+  }finally{changing=false}
+  audit={ticket,practice,ms:0,events:[],phase:0,pending:0,origin:performance.now(),sent:performance.now()};
+  start(i);
+  if(document.hidden)pause()
+}
+async function resume(){
+  if(state!=='pause'||changing)return;
+  const t=audit;changing=true;
+  const button=$('[data-act=continue]');
+  if(button){button.disabled=true;button.textContent='Продолжаем…'}
+  try{
+    await checkpoint(t,'resume');
+    if(audit!==t||state!=='pause')return;
+    if(t)t.origin=performance.now()-t.ms;
+    resumeLocal();
+    if(document.hidden)pause()
+  }finally{changing=false}
+}
+function historyBlock(){
+  const prior=who.history;
+  if(!prior||!(prior.best.some(Boolean)||prior.done.some(Boolean)))return '';
+  return '<details class="history7"><summary>Рекорды до введения проверки</summary><p class="note">Старые результаты сохранены здесь. В общий рейтинг идут только проверенные попытки.</p>'+config.map((a,i)=>'<div><span>'+a.title+'</span><b>'+fmt(prior.best[i])+'</b><small>'+(i?'Уровни ':'Сотни ')+fmt(prior.done[i])+'</small></div>').join('')+'</details>'
+}
+
 function start(i){
  if(!ready6(i)){prioritize6(i,true);return}
  if(state==='lobby'){scrollBefore=scrollY;previews.sleep(true)}
@@ -5057,12 +5277,16 @@ function start(i){
  c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
  topBefore=rec[i];score=high=rank=0;fx=[];party=[];$('#toast').className='';$('#va').classList.toggle('heart',i===2||i===1);
  currentLevel=1;portion=0;passed=0;progressKey='';
- run={w:W,h:H,c,initialScore:0,level:reportLevel,set:update,finish,sfx,burst,float:floating,audio:gameAudio,amb:gameAmb};
- game=a.factory(run);paint(0);showOnline();soon(20);lastTime=elapsedFrame=performance.now();window.scrollTo(0,0);canvas.focus({preventScroll:true})
+ const round=audit;
+ auditNote(round.practice?'Тренировка · без рейтинга':'',true);
+ run={w:W,h:H,c,initialScore:0,level:reportLevel,seed:round.ticket?.seed,
+  tapInput:rememberTap,clock:ms=>{round.ms=ms},
+  record:event=>{if(!round.practice&&!round.failed&&!round.closing)round.events.push(event)},set:update,finish,sfx,burst,float:floating,audio:gameAudio,amb:gameAmb};
+ game=a.factory(run);paint(0);showOnline();lastTime=elapsedFrame=performance.now();window.scrollTo(0,0);canvas.focus({preventScroll:true})
 }
 function pause(){
  if(state!=='play')return;
- gameQuiet();game?.cancel?.();state='pause';soon();pointer=null;let a=config[active];
+ gameQuiet();game?.cancel?.();checkpoint(audit,'pause');state='pause';pointer=null;let a=config[active];
  display('pause',quit+'<div class="'+a.color+'"><div class="chip">'+a.title+'</div><h2 id="modalHeading">Пауза</h2><p>'+a.play+'</p><div class="instructions"><p>'+a.extra+'</p></div><div class="btnbar"><button class="simple" data-act="home">'+icon('back')+'К играм</button><button class="cta" data-act="continue">'+icon('play')+'Продолжить</button></div></div>')
 }
 function alignWinterGame(){
@@ -5079,19 +5303,27 @@ function alignWinterGame(){
  c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='low';
  fx=[];run.w=W;run.h=H;game=config[active].factory(run,keep);paint(0)
 }
-function resume(){alignWinterGame();
- hide();state='play';soon();lastTime=elapsedFrame=performance.now();canvas.focus({preventScroll:true});enableAudio()
+function resumeLocal(){alignWinterGame();
+ hide();state='play';lastTime=elapsedFrame=performance.now();canvas.focus({preventScroll:true});enableAudio()
 }
-function finish(txt){
+async function finish(txt){
  if(state!=='play')return;
- gameQuiet();state='over';soon(10);pointer=null;const a=config[active],fresh=rec[active]>topBefore,newToys=rank-tier(active,topBefore);
+ const t=audit;
+ gameQuiet();state='saving';pointer=null;
+ auditNote(t.practice?'Тренировка':'Проверяем результат…');
+ await checkpoint(t,'finish');
+ if(audit!==t||state!=='saving')return;
+ auditNote('');state='over';
+ if(t.failed||t.practice)txt+=' Попытка не подтверждена. В рейтинге остался проверенный рекорд.';
+ const a=config[active],fresh=rec[active]>topBefore,newToys=tier(active,rec[active])-tier(active,topBefore);
  const unlocked=tier(active,rec[active]),msg=(unlocked===4?(newToys>0?'':'Все четыре игрушки твои!'):'Следующая игрушка — '+names[active*4+unlocked].toLowerCase()+'. Цель — '+pts(a.goals[unlocked])+'.');
  display('result',quit+'<div class="center '+a.color+'"><div class="chip">'+icon('cup')+(fresh?'Новый рекорд!':'Итоги игры')+'</div><h2 id="modalHeading">'+title6(active,currentLevel)+'</h2><div class="scoreline"><div>Счёт<strong>'+fmt(score)+'</strong></div><div>Рекорд<strong>'+fmt(rec[active])+'</strong></div></div><p>'+txt+(high>score?' Лучший счёт за раунд — '+high+'.':'')+'</p><div class="resultToys">'+a.goals.map((v,j)=>'<span class="'+(j<unlocked?'':'missing')+'">'+toy(active*4+j)+'</span>').join('')+'</div><p class="note">'+(newToys>0?'В коллекции '+newToys+' '+word(newToys,'новая игрушка','новые игрушки','новых игрушек')+'! ':'')+msg+'</p><div class="btnbar"><button class="simple" data-act="home">'+icon('back')+'К играм</button><button class="cta" data-act="again">'+icon('again')+'Ещё раз</button></div></div>');
  if(fresh)celebration(4)
 }
 function toLobby(){
+ if(audit&&!audit.closing)checkpoint(audit,'finish');audit=null;changing=false;
  gameQuiet();hide();state='lobby';pointer=null;party=[];run=game=null;vatControls.hidden=true;$('#arena').hidden=true;$('#lobby').hidden=false;
- active=-1;drawLobby();scrollTo(0,scrollBefore);soon(10)
+ active=-1;drawLobby();scrollTo(0,scrollBefore);soon(550)
 }
 function size(){
  const d=Math.min(1.5,devicePixelRatio||1);snow.width=innerWidth*d;snow.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);
@@ -5117,6 +5349,7 @@ function adaptQuality(dt){
  c.imageSmoothingQuality='low'
 }
 function frame(now){
+ tickVerification();
  if(state==='lobby'&&!modal)previews.step(now);
  const dt=Math.max(0,Math.min((now-lastTime)/1000,.35));lastTime=now;
  if(state==='play'&&game?.snapshot)adaptQuality(dt);else slowFrames=0;
@@ -5140,8 +5373,9 @@ let pointer=null;
 const xy=e=>{let b=canvas.getBoundingClientRect();return [(e.clientX-b.left)*run.w/b.width,(e.clientY-b.top)*run.h/b.height]};
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
- if(state!=='play'||e.button!==0)return;
+ if(!e.isTrusted||state!=='play'||e.button!==0)return;
  if(active===0){
+   markInput(e,e.pointerType==='touch'?1:e.pointerType==='pen'?3:0);
    e.preventDefault();
    if(document.activeElement!==canvas)canvas.focus({preventScroll:true});
    game.down(...xy(e));return
@@ -5149,19 +5383,19 @@ canvas.onpointerdown=e=>{
  if(pointer!==null)return;
  e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus({preventScroll:true});game.down(...xy(e))
 };
-canvas.onpointermove=e=>{if(state==='play'&&(pointer===null||pointer===e.pointerId))game.move?.(...xy(e))};
+canvas.onpointermove=e=>{if(e.isTrusted&&state==='play'&&(pointer===null||pointer===e.pointerId))game.move?.(...xy(e))};
 canvas.onpointerup=e=>{
- if(pointer!==e.pointerId)return;pointer=null;
+ if(!e.isTrusted||pointer!==e.pointerId)return;pointer=null;
  if(state==='play')game.up?.(...xy(e));
 };
-canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===pointer){pointer=null;game?.cancel?.()}};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.isTrusted&&e.pointerId===pointer){pointer=null;game?.cancel?.()}};
 canvas.onpointerleave=()=>{if(state==='play'&&pointer===null)game.move?.(-100,-100)};
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||state!=='play')return;
+ if(!e.isTrusted||e.ctrlKey||e.altKey||e.metaKey||state!=='play')return;
  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause();return}
  if(e.target instanceof HTMLButtonElement&&['Enter','Space'].includes(e.code))return;
  if(!/^(Key[QEDA]|Digit[1-4]|Numpad[1-4]|Arrow(Up|Down|Left|Right)|Enter|Space)$/.test(e.code))return;
- e.preventDefault();if(!e.repeat)game.key?.(e.code)
+ e.preventDefault();if(!e.repeat){if(active===0)markInput(e,2);game.key?.(e.code)}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',()=>{pointer=null;pause()});
@@ -5171,8 +5405,8 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-game')){enableAudio();sfx('ui');info(Number(b.dataset.game));return}
  switch(b.dataset.act){
  case 'close':closePanel();break;
- case 'start':start(modeIndex);break;
- case 'again':start(active);break;
+ case 'start':requestRound(modeIndex);break;
+ case 'again':requestRound(active);break;
  case 'home':toLobby();break;
  case 'continue':resume();break;
  }
