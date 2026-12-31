@@ -1,14 +1,21 @@
 'use strict';
 (()=>{
  const origin='https://vat-winter-arcade.netlify.app';
+ const params=new URLSearchParams(location.search);
+ const hint=params.get('auth');
+ let preview=params.get('test')==='1';
  if(location.origin!==origin){
-   location.replace(origin+'/admin/');return
+   location.replace(origin+'/admin/'+(preview?'?test=1':''));return
  }
  const $=id=>document.getElementById(id);
  const gate=$('entry'),desk=$('desk'),login=$('github'),text=login.querySelector('span'),notice=$('feedback'),desc=$('desc');
- const params=new URLSearchParams(location.search);
- const hint=params.get('auth');
- const preview=params.get('test')==='1';
+ // If the flow cookie already expired, retain the safer view in the originating
+ // tab on retry. This hint has no effect on server authentication.
+ const pendingLab='vat.pending.lab';
+ try{
+   if(hint==='expired'&&sessionStorage.getItem(pendingLab)==='1')preview=true;
+   sessionStorage.removeItem(pendingLab);
+ }catch{}
  history.replaceState(null,'','/admin/'+(preview?'?test=1':''));
  let cleanup,deadline,expiry,retry=false,generation=0;
  const alerts={denied:'Эта панель доступна только владельцу аркады. Выберите его аккаунт GitHub.',
@@ -71,7 +78,8 @@
    if(retry){init();return}
    const previous=text.textContent;login.disabled=true;text.textContent='Переходим в GitHub…';notify('');
    try{
-     const r=await post('begin');
+     const r=await post('begin',{lab:preview});
+     try{if(preview)sessionStorage.setItem(pendingLab,'1');else sessionStorage.removeItem(pendingLab)}catch{}
      if(r.authorize){location.assign(r.authorize);return}
      const form=document.createElement('form');
      form.method='post';form.action=r.register;

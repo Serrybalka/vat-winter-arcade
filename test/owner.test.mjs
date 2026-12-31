@@ -100,12 +100,13 @@ async function fixture(){
     assert.equal(r.status,200);
     return r.json()
   }
-  async function begin(){
-    const r=await post('begin');assert.equal(r.status,200);
+  async function begin(params={}){
+    const r=await post('begin','',params);assert.equal(r.status,200);
     const flow=cookie(r,'flow');assert(flow);
     const data=await r.json();
     const u=new URL(data.register??data.authorize);
     assert.equal(u.origin,'https://github.com');
+    assert(!u.searchParams.has('test')&&!u.searchParams.has('lab'));
     if(data.register){
       assert.equal(data.manifest.redirect_url,endpoint);
       assert.deepEqual(data.manifest.callback_urls,[endpoint]);
@@ -147,6 +148,55 @@ async function fixture(){
   return {post,begin,status,callback,register,login,store,guard,github,calls,tick:ms=>{now+=ms}}
 }
 
+test('Админка · тестовая группа сохраняется при регистрации, входе и повторном входе',async()=>{
+  const f=await fixture(),lab={lab:true};
+  const setup=await f.callback(await f.begin(lab));
+  redirected(setup);
+  assert.equal(setup.headers.get('location'),origin+'/admin/?test=1&auth=connected');
+  assert.equal(cookie(setup,'admin'),'');
+  for(let i=0;i<2;i++){
+    const flow=await f.begin(lab);
+    const response=await f.callback(flow);
+    redirected(response);
+    assert.equal(response.headers.get('location'),origin+'/admin/?test=1');
+    const session=cookie(response,'admin');
+    assert(session);
+    const group=await (await f.post('list',session,lab)).json();
+    assert.equal(group.users.length,5);assert(!group.users.some(u=>u.id===playerId));
+    await f.post('logout',session);
+  }
+  for(const params of [{},{lab:false}]){
+    const live=await f.callback(await f.begin(params),{test:'1',lab:'true',redirect:'https://example.invalid/'});
+    assert.equal(live.headers.get('location'),origin+'/admin/');
+    assert(cookie(live,'admin'));
+  }
+});
+test('Админка · отмена, ошибка и истечение входа не переключают тестовую группу на рабочую',async()=>{
+  const f=await fixture(),lab={lab:true};
+  for(const bad of [{lab:1},{lab:'false'},{lab:null},{lab:true,redirect:'https://example.invalid/'}]){
+    assert.equal((await f.post('begin','',bad)).status,400)
+  }
+  const check=(r,reason)=>{
+    redirected(r);assert.equal(cookie(r,'admin'),'');
+    assert.equal(r.headers.get('location'),origin+'/admin/?test=1&auth='+reason)
+  };
+  check(await f.callback(await f.begin(lab),{error:'access_denied'}),'cancel');
+  await f.register();
+  const altered=await f.begin(lab);
+  const bad=await f.callback({...altered,flow:altered.flow.replace('login-lab.','login.')});
+  assert.equal(cookie(bad,'admin'),'');
+  assert.equal(f.calls.length,1);
+  const expired=await f.begin(lab);
+  f.tick(600000);
+  check(await f.callback(expired),'expired');
+  check(await f.callback(await f.begin(lab),{error:'access_denied'}),'cancel');
+  f.github.viewer.id=999001;
+  check(await f.callback(await f.begin(lab)),'denied');
+  f.github.viewerStatus=500;
+  check(await f.callback(await f.begin(lab)),'retry');
+  assert.equal((await f.status()).active,false);
+  denied(await f.post('list','',lab));
+});
 test('Админка · подключение приложения не является входом, вход и выход владельца',async()=>{
   const f=await fixture(),initial=await f.status();
   assert.equal(initial.active,false);assert.equal(initial.setup,true);
