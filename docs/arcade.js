@@ -5389,7 +5389,7 @@ function historyBlock(){
 function start(i){
  if(!ready6(i)){prioritize6(i,true);return}
  if(state==='lobby'){scrollBefore=scrollY;previews.sleep(true)}
- hide();active=i;state='play';lobbyMusic.sync();enableAudio();sfx('go');
+ hide();active=i;state='play';window.villageScene?.show(false);lobbyMusic.sync();enableAudio();sfx('go');
  const a=config[i],small=innerWidth<=680&&!(innerWidth>innerHeight&&innerHeight<=560),W=small?420:900,H=550,D=Math.min(2,Math.max(1,devicePixelRatio||1));
  $('.stage').classList.toggle('tall',small);
  $('.stage').classList.toggle('pairs',i===1&&(small||matchMedia('(pointer:coarse)').matches||(innerWidth<=950&&innerHeight<=560)));
@@ -5452,7 +5452,7 @@ async function finish(txt){
 function toLobby(){
  if(audit&&!audit.closing)checkpoint(audit,'finish');audit=null;changing=false;
  gameQuiet();hide();state='lobby';pointer=null;party=[];run=game=null;vatControls.hidden=true;$('#arena').hidden=true;$('#lobby').hidden=false;
- active=-1;lobbyMusic.sync();drawLobby();scrollTo(0,scrollBefore);soon(550)
+ active=-1;window.villageScene?.show(true);lobbyMusic.sync();drawLobby();scrollTo(0,scrollBefore);soon(550)
 }
 function size(){
  const d=Math.min(1.5,devicePixelRatio||1);snow.width=innerWidth*d;snow.height=innerHeight*d;sc.setTransform(d,0,0,d,0,0);
@@ -5479,7 +5479,7 @@ function adaptQuality(dt){
 }
 function frame(now){
  tickVerification();
- if(state==='lobby'&&!modal)previews.step(now);
+ if(state==='lobby'){window.villageScene?.step(now,!!modal);if(!modal)previews.step(now)}
  const dt=Math.max(0,Math.min((now-lastTime)/1000,.35));lastTime=now;
  if(state==='play'&&game?.snapshot)adaptQuality(dt);else slowFrames=0;
  if(state==='play')paint(active===0?Math.max(dt,(now-elapsedFrame)/1000):dt);elapsedFrame=now;

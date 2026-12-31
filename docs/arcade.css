@@ -555,3 +555,42 @@ dialog.intro{max-width:min(94vw,445px)}
 .restriction9{max-width:min(95%,610px);margin:12px auto;padding:10px 15px;border:1px solid #ffc57952;border-radius:15px;background:#1a203fe6;color:#ffdc91;font:700 14px/1.35 var(--ui);text-align:center;text-wrap:pretty}
 #trainingNotice9{max-width:100%;margin:12px 0 16px}
 #myRow:disabled,#myFace:disabled{opacity:1;cursor:default}
+
+/* The village follows the bottom of the menu, including scrollable phones. */
+body:has(.land.villageOn){position:relative}
+.land.villageOn{position:absolute;background:#031433}
+#village{position:absolute;inset:0;pointer-events:none;overflow:hidden;background:linear-gradient(#010d27,#092760)}
+#village img,#village canvas{position:absolute;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
+#village img.feather{mask-image:linear-gradient(transparent,black 21%)}
+#village:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 25%,#1762c033,transparent 58%)}
+@media(min-width:951px){
+ #lobby{padding-bottom:clamp(85px,12vh,155px)}
+}
+@media(min-width:951px) and (max-height:970px){
+ #lobby{padding-top:clamp(16px,2.9vh,28px)}
+ #lobby .hero{margin:clamp(17px,3.2vh,32px) auto}
+ #cards{max-width:min(1250px,max(910px,132vh))}
+ #lobby .lootWrap{margin-top:clamp(20px,3.65vh,36px)}
+}
+@media(max-width:950px){
+ #lobby{padding-bottom:clamp(107px,30.5vw,197px)}
+ #cards{max-width:clamp(456px,41.5vh,580px)}
+}
+@media(min-width:681px) and (max-width:950px){
+ #lobby .hero{margin:24px auto}
+ #lobby .lootWrap{margin-top:22px}
+ #lobby .pic{height:90cqw}
+ #lobby .pic .reel{height:auto;aspect-ratio:1;top:-3cqw}
+}
+@media(max-width:680px){
+ #lobby{padding-top:12px}
+ #lobby .hero{margin:14px 0}
+ #presence{margin-top:6px}
+ #lobby .hero p{margin-top:4px}
+ #lobby .lootWrap{margin-top:16px}
+ #lobby .pic{height:85cqw}
+ #lobby .pic .reel{height:auto;aspect-ratio:1;top:-4cqw}
+ #lobby .cardCopy{margin-top:-7cqw;padding-bottom:7.6cqw}
+ #lobby .blurb{margin-top:3cqw}
+ #lobby .card .cta{margin-top:4cqw}
+}
